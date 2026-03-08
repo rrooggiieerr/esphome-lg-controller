@@ -82,7 +82,7 @@ void LGControllerComponent::configure_capabilities() {
 	swing_modes.insert(climate::CLIMATE_SWING_VERTICAL);
 	swing_modes.insert(climate::CLIMATE_SWING_HORIZONTAL);
 
-	supported_traits_.add_feature_flags(climate::CLIMATE_SUPPORTS_CURRENT_TEMPERATURE);
+	this->supported_traits_.add_feature_flags(climate::CLIMATE_SUPPORTS_CURRENT_TEMPERATURE);
 	this->supported_traits_.set_visual_min_temperature(MIN_TEMP_SETPOINT);
 	this->supported_traits_.set_visual_max_temperature(MAX_TEMP_SETPOINT);
 	this->supported_traits_.set_visual_current_temperature_step(this->fahrenheit_ ? 1 : 0.5);
@@ -102,7 +102,7 @@ void LGControllerComponent::configure_capabilities() {
 			override_device_modes.insert(climate::CLIMATE_MODE_HEAT_COOL);
 		if (parse_capability(LgCapability::MODE_DEHUMIDIFY))
 			override_device_modes.insert(climate::CLIMATE_MODE_DRY);
-		supported_traits_.set_supported_modes(override_device_modes);
+		this->supported_traits_.set_supported_modes(override_device_modes);
 
 		climate::ClimateFanModeMask override_fan_modes;
 		if (parse_capability(LgCapability::FAN_AUTO))
@@ -115,7 +115,7 @@ void LGControllerComponent::configure_capabilities() {
 			override_fan_modes.insert(climate::CLIMATE_FAN_MEDIUM);
 		if (parse_capability(LgCapability::FAN_HIGH))
 			override_fan_modes.insert(climate::CLIMATE_FAN_HIGH);
-		supported_traits_.set_supported_fan_modes(override_fan_modes);
+		this->supported_traits_.set_supported_fan_modes(override_fan_modes);
 
 		climate::ClimateSwingModeMask override_swing_modes;
 		override_swing_modes.insert(climate::CLIMATE_SWING_OFF);
@@ -125,7 +125,7 @@ void LGControllerComponent::configure_capabilities() {
 			override_swing_modes.insert(climate::CLIMATE_SWING_VERTICAL);
 		if (parse_capability(LgCapability::HORIZONTAL_SWING))
 			override_swing_modes.insert(climate::CLIMATE_SWING_HORIZONTAL);
-		supported_traits_.set_supported_swing_modes(override_swing_modes);
+		this->supported_traits_.set_supported_swing_modes(override_swing_modes);
 
 		// Disable unsupported entities
 		if (this->vane_select_1_ != nullptr && !this->parse_capability(LgCapability::HAS_ONE_VANE))
@@ -1227,7 +1227,7 @@ void LGControllerComponent::update() {
 	// collisions.
 	auto check_can_send = [&]() -> bool {
 		while (true) {
-			if (this->available() > 0 || !rx_pin_.digital_read()) {
+			if (this->available() > 0 || !this->rx_pin_.digital_read()) {
 				ESP_LOGD(TAG, "line busy, not sending yet");
 				return false;
 			}

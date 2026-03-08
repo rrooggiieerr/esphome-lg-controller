@@ -596,8 +596,8 @@ void LGControllerComponent::send_status_message() {
 	// Byte 12.
 	this->send_buf_[12] = this->calc_checksum(this->send_buf_);
 
-	ESP_LOGD(TAG, "sending %s", format_hex_pretty(this->send_buf_, MsgLen).c_str());
-	this->write_array(this->send_buf_, MsgLen);
+	ESP_LOGD(TAG, "sending %s", format_hex_pretty(this->send_buf_, LGControllerComponent::MsgLen).c_str());
+	this->write_array(this->send_buf_, LGControllerComponent::MsgLen);
 
 	this->pending_status_change_ = false;
 	this->pending_send_ = PendingSendKind::Status;
@@ -625,7 +625,7 @@ void LGControllerComponent::send_type_a_settings_message() {
 	}
 
 	// Copy settings from the CA/AA message we received.
-	memcpy(this->send_buf_, this->last_recv_type_a_settings_, MsgLen);
+	memcpy(this->send_buf_, this->last_recv_type_a_settings_, LGControllerComponent::MsgLen);
 	this->send_buf_[0] = this->slave_ ? 0x2A : 0xAA;
 
 	// Bytes 2-6 store the installer fan speeds
@@ -649,8 +649,8 @@ void LGControllerComponent::send_type_a_settings_message() {
 
 	this->send_buf_[12] = calc_checksum(this->send_buf_);
 
-	ESP_LOGD(TAG, "sending %s", format_hex_pretty(this->send_buf_, MsgLen).c_str());
-	this->write_array(this->send_buf_, MsgLen);
+	ESP_LOGD(TAG, "sending %s", format_hex_pretty(this->send_buf_, LGControllerComponent::MsgLen).c_str());
+	this->write_array(this->send_buf_, LGControllerComponent::MsgLen);
 
 	this->pending_type_a_settings_change_ = false;
 	this->pending_send_ = PendingSendKind::TypeA;
@@ -669,7 +669,7 @@ void LGControllerComponent::send_type_b_settings_message(bool timed) {
 	}
 
 	// Copy settings from the CB/AB message we received.
-	memcpy(this->send_buf_, this->last_recv_type_b_settings_, MsgLen);
+	memcpy(this->send_buf_, this->last_recv_type_b_settings_, LGControllerComponent::MsgLen);
 	this->send_buf_[0] = this->slave_ ? 0x2B : 0xAB;
 
 	// Set the high bit of the second byte to request a CB message from the unit.
@@ -684,8 +684,8 @@ void LGControllerComponent::send_type_b_settings_message(bool timed) {
 
 	this->send_buf_[12] = calc_checksum(this->send_buf_);
 
-	ESP_LOGD(TAG, "sending %s", format_hex_pretty(this->send_buf_, MsgLen).c_str());
-	this->write_array(this->send_buf_, MsgLen);
+	ESP_LOGD(TAG, "sending %s", format_hex_pretty(this->send_buf_, LGControllerComponent::MsgLen).c_str());
+	this->write_array(this->send_buf_, LGControllerComponent::MsgLen);
 
 	this->pending_type_b_settings_change_ = false;
 	this->pending_send_ = PendingSendKind::TypeB;
@@ -693,22 +693,22 @@ void LGControllerComponent::send_type_b_settings_message(bool timed) {
 }
 
 void LGControllerComponent::process_message(const uint8_t* buffer, bool* had_error) {
-	ESP_LOGD(TAG, "received %s", format_hex_pretty(buffer, MsgLen).c_str());
+	ESP_LOGD(TAG, "received %s", format_hex_pretty(buffer, LGControllerComponent::MsgLen).c_str());
 
 	if (calc_checksum(buffer) != buffer[12]) {
 		// When initializing, the unit sends an all-zeroes message as padding between
 		// messages. Ignore those false checksum failures.
 		auto is_zero = [](uint8_t b) { return b == 0; };
-		if (std::all_of(buffer, buffer + MsgLen, is_zero)) {
+		if (std::all_of(buffer, buffer + LGControllerComponent::MsgLen, is_zero)) {
 			ESP_LOGD(TAG, "Ignoring padding message sent by unit");
 			return;
 		}
-		ESP_LOGE(TAG, "invalid checksum %s", format_hex_pretty(buffer, MsgLen).c_str());
+		ESP_LOGE(TAG, "invalid checksum %s", format_hex_pretty(buffer, LGControllerComponent::MsgLen).c_str());
 		*had_error = true;
 		return;
 	}
 
-	if (this->pending_send_ != PendingSendKind::None && memcmp(this->send_buf_, buffer, MsgLen) == 0) {
+	if (this->pending_send_ != PendingSendKind::None && memcmp(this->send_buf_, buffer, LGControllerComponent::MsgLen) == 0) {
 		ESP_LOGD(TAG, "verified send");
 		this->pending_send_ = PendingSendKind::None;
 		return;
@@ -760,7 +760,7 @@ void LGControllerComponent::process_status_message(MessageSender sender, const u
 	// If we just had a failure, ignore this message because it might be invalid too.
 	if (*had_error) {
 		ESP_LOGE(TAG, "ignoring due to previous error %s",
-				 format_hex_pretty(buffer, MsgLen).c_str());
+				 format_hex_pretty(buffer, LGControllerComponent::MsgLen).c_str());
 		return;
 	}
 
@@ -841,7 +841,7 @@ void LGControllerComponent::process_status_message(MessageSender sender, const u
 	}
 
 	if (sender != MessageSender::Slave) {
-		memcpy(this->last_recv_status_, buffer, MsgLen);
+		memcpy(this->last_recv_status_, buffer, LGControllerComponent::MsgLen);
 	}
 
 	uint8_t b = buffer[1];
@@ -947,12 +947,12 @@ void LGControllerComponent::process_capabilities_message(MessageSender sender, c
 
 	// Check if we need to update the capabilities message.
 	if (this->nvs_storage_.capabilities_message[0] == 0 ||
-		std::memcmp(this->nvs_storage_.capabilities_message, buffer, MsgLen - 1) != 0) {
+		std::memcmp(this->nvs_storage_.capabilities_message, buffer, LGControllerComponent::MsgLen - 1) != 0) {
 
 		bool needsRestart = (this->nvs_storage_.capabilities_message[0] == 0);
 
 		ESPPreferenceObject pref = global_preferences->make_preference<NVSStorage>(this->get_object_id_hash() ^ NVS_STORAGE_VERSION);
-		memcpy(this->nvs_storage_.capabilities_message, buffer, MsgLen);
+		memcpy(this->nvs_storage_.capabilities_message, buffer, LGControllerComponent::MsgLen);
 
 		// If no capabilities were stored in NVS before, restart to make sure we get the correct traits for climate
 		// No restart just on changes (which is unlikely anyway) to make sure we don't end up in a bootloop for faulty devices / communication
@@ -974,7 +974,7 @@ void LGControllerComponent::process_type_a_settings_message(MessageSender sender
 	// Send settings the first time we receive a 0xCA message.
 	if (sender != MessageSender::Slave) {
 		bool first_time = this->last_recv_type_a_settings_[0] == 0;
-		memcpy(this->last_recv_type_a_settings_, buffer, MsgLen);
+		memcpy(this->last_recv_type_a_settings_, buffer, LGControllerComponent::MsgLen);
 		if (first_time) {
 			this->pending_type_a_settings_change_ = true;
 		}
@@ -1057,7 +1057,7 @@ void LGControllerComponent::process_type_b_settings_message(MessageSender sender
 
 	// Send installer settings the first time we receive a 0xCB message.
 	bool first_time = this->last_recv_type_b_settings_[0] == 0;
-	memcpy(this->last_recv_type_b_settings_, buffer, MsgLen);
+	memcpy(this->last_recv_type_b_settings_, buffer, LGControllerComponent::MsgLen);
 	if (first_time) {
 		this->pending_type_b_settings_change_ = true;
 	}
@@ -1140,7 +1140,7 @@ void LGControllerComponent::update() {
 		}
 		this->last_recv_millis_ = millis();
 		this->recv_buf_len_++;
-		if (this->recv_buf_len_ == MsgLen) {
+		if (this->recv_buf_len_ == LGControllerComponent::MsgLen) {
 			process_message(this->recv_buf_, &had_error);
 			this->recv_buf_len_ = 0;
 		}

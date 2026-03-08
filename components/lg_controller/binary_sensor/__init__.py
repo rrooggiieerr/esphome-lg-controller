@@ -1,9 +1,10 @@
 import esphome.codegen as cg
 import esphome.config_validation as cv
-from esphome.components import binary_sensor, lg_controller
 from esphome.const import CONF_ID
 
-from .. import lg_controller_ns, LG_DEVICE_SCHEMA, ENTITY_ID
+from esphome.components import binary_sensor, lg_controller
+
+from .. import ENTITY_ID, LG_DEVICE_SCHEMA, lg_controller_ns
 
 DEPENDENCIES = ["lg_controller"]
 CODEOWNERS = ["@JanM321", "@rrooggiieerr"]
@@ -21,14 +22,27 @@ LG_ENTITY_ICONS = {
     LG_ENTITY_AUTO_DRY_ACTIVE: "mdi:fan-clock",
 }
 
-LGBinarySensor = lg_controller_ns.class_("LGBinarySensor", binary_sensor.BinarySensor, cg.Component)
+LGBinarySensor = lg_controller_ns.class_(
+    "LGBinarySensor", binary_sensor.BinarySensor, cg.Component
+)
 
-CONFIG_SCHEMA = cv.All(binary_sensor.binary_sensor_schema(LGBinarySensor).extend(LG_DEVICE_SCHEMA).extend(
-    {
-        cv.GenerateID(CONF_ID): cv.declare_id(LGBinarySensor),
-        cv.Required(ENTITY_ID): cv.one_of(LG_ENTITY_DEFROST, LG_ENTITY_PREHEAT, LG_ENTITY_OUTDOOR, LG_ENTITY_AUTO_DRY_ACTIVE),
-    }
-).extend(cv.COMPONENT_SCHEMA))
+CONFIG_SCHEMA = cv.All(
+    binary_sensor.binary_sensor_schema(LGBinarySensor)
+    .extend(LG_DEVICE_SCHEMA)
+    .extend(
+        {
+            cv.GenerateID(CONF_ID): cv.declare_id(LGBinarySensor),
+            cv.Required(ENTITY_ID): cv.one_of(
+                LG_ENTITY_DEFROST,
+                LG_ENTITY_PREHEAT,
+                LG_ENTITY_OUTDOOR,
+                LG_ENTITY_AUTO_DRY_ACTIVE,
+            ),
+        }
+    )
+    .extend(cv.COMPONENT_SCHEMA)
+)
+
 
 async def to_code(config):
     entity_id = config[ENTITY_ID]

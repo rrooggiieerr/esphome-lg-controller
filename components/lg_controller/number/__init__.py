@@ -1,9 +1,10 @@
 import esphome.codegen as cg
 import esphome.config_validation as cv
-from esphome.components import number, lg_controller
 from esphome.const import CONF_ID
 
-from .. import lg_controller_ns, LG_DEVICE_SCHEMA, ENTITY_ID
+from esphome.components import lg_controller, number
+
+from .. import ENTITY_ID, LG_DEVICE_SCHEMA, lg_controller_ns
 
 DEPENDENCIES = ["lg_controller"]
 CODEOWNERS = ["@JanM321", "@rrooggiieerr"]
@@ -25,12 +26,24 @@ LG_ENTITY_ICONS = {
 
 LGNumber = lg_controller_ns.class_("LGNumber", number.Number, cg.Component)
 
-CONFIG_SCHEMA = cv.All(number.number_schema(LGNumber).extend(LG_DEVICE_SCHEMA).extend(
-    {
-        cv.GenerateID(CONF_ID): cv.declare_id(LGNumber),
-        cv.Required(ENTITY_ID): cv.one_of(LG_ENTITY_FAN_SPEED_SLOW, LG_ENTITY_FAN_SPEED_LOW, LG_ENTITY_FAN_SPEED_MEDIUM, LG_ENTITY_FAN_SPEED_HIGH, LG_ENTITY_SLEEP_TIMER),
-    }
-).extend(cv.COMPONENT_SCHEMA))
+CONFIG_SCHEMA = cv.All(
+    number.number_schema(LGNumber)
+    .extend(LG_DEVICE_SCHEMA)
+    .extend(
+        {
+            cv.GenerateID(CONF_ID): cv.declare_id(LGNumber),
+            cv.Required(ENTITY_ID): cv.one_of(
+                LG_ENTITY_FAN_SPEED_SLOW,
+                LG_ENTITY_FAN_SPEED_LOW,
+                LG_ENTITY_FAN_SPEED_MEDIUM,
+                LG_ENTITY_FAN_SPEED_HIGH,
+                LG_ENTITY_SLEEP_TIMER,
+            ),
+        }
+    )
+    .extend(cv.COMPONENT_SCHEMA)
+)
+
 
 async def to_code(config):
     entity_id = config[ENTITY_ID]

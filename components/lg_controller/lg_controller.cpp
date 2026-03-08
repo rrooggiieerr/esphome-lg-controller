@@ -757,7 +757,7 @@ void LGControllerComponent::process_message(const uint8_t* buffer, bool* had_err
 }
 
 void LGControllerComponent::process_status_message(MessageSender sender, const uint8_t* buffer, bool* had_error) {
-	// If we just had a failure, ignore this messsage because it might be invalid too.
+	// If we just had a failure, ignore this message because it might be invalid too.
 	if (*had_error) {
 		ESP_LOGE(TAG, "ignoring due to previous error %s",
 				 format_hex_pretty(buffer, MsgLen).c_str());

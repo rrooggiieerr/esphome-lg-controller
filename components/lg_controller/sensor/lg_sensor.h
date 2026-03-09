@@ -9,6 +9,7 @@ namespace lg_controller {
 class LGSensor : public LGEntity, public sensor::Sensor, public Component {
 public:
 	void set_entity_id(std::string entity_id);
+	void dump_config() override;
 };
 
 }  // namespace lg_controller

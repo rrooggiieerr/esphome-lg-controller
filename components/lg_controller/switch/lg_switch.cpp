@@ -23,7 +23,7 @@ void LGSwitch::setup() {
 }
 
 void LGSwitch::dump_config() {
-	LOG_SWITCH(TAG, "LG Controller switch", this);
+	LOG_SWITCH("", "LG Controller switch", this);
 	ESP_LOGCONFIG(TAG, "  Entity: %s" , this->entity_id_.c_str());
 }
 

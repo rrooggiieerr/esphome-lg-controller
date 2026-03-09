@@ -16,6 +16,11 @@ void LGNumber::set_entity_id(std::string entity_id) {
 	this->parent_->add_entity(entity_id, this);
 }
 
+void LGNumber::dump_config() {
+	LOG_NUMBER("", "LG Controller number", this);
+	ESP_LOGCONFIG(TAG, "  Entity: %s" , this->entity_id_.c_str());
+}
+
 void LGNumber::control(float value) {
 	LGNumber::control(value);
 

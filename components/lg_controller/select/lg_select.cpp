@@ -12,6 +12,11 @@ void LGSelect::set_entity_id(std::string entity_id) {
 	this->parent_->add_entity(entity_id, this);
 }
 
+void LGSelect::dump_config() {
+	LOG_SELECT("", "LG Controller select", this);
+	ESP_LOGCONFIG(TAG, "  Entity: %s" , this->entity_id_.c_str());
+}
+
 void LGSelect::control(const std::string &value) {
 	auto idx = this->index_of(value);
 	if (idx.has_value()) {

@@ -9,6 +9,7 @@ namespace lg_controller {
 class LGSelect : public LGEntity, public select::Select, public Component {
 public:
 	void set_entity_id(std::string entity_id);
+	void dump_config() override;
 protected:
 	void control(const std::string &value) override;
 };

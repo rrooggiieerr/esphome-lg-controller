@@ -1,4 +1,5 @@
 #include "temp_conversion.h"
+#include "esphome/core/log.h"
 
 #include <set>
 
@@ -195,7 +196,10 @@ void LGControllerComponent::setup() {
 }
 
 void LGControllerComponent::dump_config() {
-	ESP_LOGCONFIG(TAG, "LG Controller component:");
+	LOG_CLIMATE("", "LG Controller component:", this);
+	ESP_LOGCONFIG(TAG, "  Slave: %s", this->slave_ ? "True" : "False");
+	ESP_LOGCONFIG(TAG, "  Fahrenheit: %s", this->fahrenheit_ ? "True" : "False");
+	ESP_LOGCONFIG(TAG, "  Temperature Offset: %i" , this->temperature_offset_);
 }
 
 // Process changes from HA.

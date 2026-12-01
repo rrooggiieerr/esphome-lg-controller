@@ -8,7 +8,7 @@ This has some advantages compared to the [LG ThinQ integration](https://github.c
 * No annoying sounds from the AC unit when changing settings through the controller.
 * More settings and information available (although some settings like display light on/off are available in ThinQ but aren't passed to the wired controller).
 
-<img src="hardware-tiny/pcb.jpg" width="400px" alt="Tiny PCB"> <img src="images/controller2.jpg" width="255px" alt="PCB in enclosure">
+<img src="https://github.com/JanM321/esphome-lg-controller/raw/main/hardware-tiny/pcb.jpg" width="400px" alt="Tiny PCB">
 <img src="images/controller4.png" width="660px" alt="Screenshot of Home Assistant dashboard">
 
 # Compatibility
@@ -60,29 +60,25 @@ Unfortunately not all settings are exposed to the wired controller, but if you'r
 
 # Hardware
 You need at least the following parts for each indoor unit:
-* PCB. Either my original PCB in the [hardware/](hardware/) directory or the cheaper and smaller PCB in the [hardware-tiny/](hardware-tiny/) directory.
+* PCB. See the [hardware-tiny/](https://github.com/JanM321/esphome-lg-controller/tree/main/hardware-tiny) directory.
 * ESP32 DevKitC board. I used an Espressif ESP32-DevKitC-32E.
 * Cable with JST-XH connector to connect the PCB to the AC. I used an Adafruit 4873 cable.
 
-The `hardware-tiny/` PCB can be ordered from [JLCPCB](https://cart.jlcpcb.com/quote/) (see instructions [here](https://github.com/JanM321/esphome-lg-controller/issues/2#issuecomment-1801803656)). The `hardware/` PCB I ordered from [PCBWay](https://www.pcbway.com/QuickOrderOnline.aspx).
+The `hardware-tiny/` PCB can be ordered from [JLCPCB](https://cart.jlcpcb.com/quote/) (see instructions [here](https://github.com/JanM321/esphome-lg-controller/issues/2#issuecomment-1801803656)).
 
 ## PCB (details)
-***❗ Update November 2023: This section is for my original PCB in the hardware/ directory. [Florian Brede](https://github.com/florianbrede-ayet) has designed a smaller and cheaper PCB that can be ordered from JLCPCB. It's in the [hardware-tiny/](hardware-tiny/) directory.***
+***❗ Update November 2023: [Florian Brede](https://github.com/florianbrede-ayet) has designed a smaller and cheaper PCB that can be ordered from JLCPCB. It's in the [hardware-tiny/](https://github.com/JanM321/esphome-lg-controller/tree/main/hardware-tiny) directory.***
 
-<img src="hardware/schematic.png" width="700px">
-
-See [hardware/](hardware/) for schematic and list of materials. This part was based on the excellent work and research by [@Flameeyes](https://github.com/Flameeyes):
+This part was based on the excellent work and research by [@Flameeyes](https://github.com/Flameeyes):
 * https://flameeyes.blog/tag/lg/
 * https://github.com/Flameeyes/esphome-lg-pqrcuds0
 
 The hardware needs four main components:
 1) **Microcontroller**. Similar to their setup, I used an Espressif ESP32-DevKitC-32E board (it has the ESP32-WROOM-32E module).
-A devkit module is nice for this because it doesn't need any external components. My PCB has two female pin headers connecting it to the board. This also makes it easy to replace or upgrade if needed.
+A devkit module is nice for this because it doesn't need any external components.
 2) **Transceiver**. This is needed because the AC has a single (12V) signal wire but the microcontroller has separate (lower-voltage) RX/TX pins. I used a [TI TLIN1027DRQ1](https://www.ti.com/product/TLIN1027-Q1/part-details/TLIN1027DRQ1) LIN transceiver. LIN transceivers are typically used in the automotive industry but work well for this too. As [explained](https://flameeyes.blog/2021/06/29/lg-aircon-reversing-part-2-buses-and-cars/) by Flameeyes, it's important to use a LIN transceiver without the "TXD-Dominant Timeout" feature because LG's very slow ~104 bps serial connection can trigger that timeout and this will corrupt the signal.
 3) **Voltage regulator**. This is needed because the AC supplies 12V but the microcontroller requires 3.3V. I replaced the voltage regulator part with a [Traco Power TSRN 1-2433](https://www.tracopower.com/int/model/tsrn-1-2433) step-down switching regulator because it doesn't require any external components such as capacitors or inductors. (In hindsight, the [Traco Power TSR 1-2433](https://www.tracopower.com/int/model/tsr-1-2433) might have been better because it's cheaper and has better availability.)
 4) **Connector**. To connect the PCB to the AC. I used a screw terminal for this.
-
-My PCB also has some capacitors, resistors and diodes that are based on the TLIN1027DRQ1 data sheet. I'm not sure if these are really necessary but I included them to be safe and it works well. I used SMT components if available because I had the PCBs assembled by [PCBWay](https://www.pcbway.com/). **Update november 2023: the hardware-tiny/ PCB can be ordered from JLCPCB.**
 
 Note: an alternative for the LIN transceiver is the opto-isolator design used here:
 * https://github.com/AussieMakerGeek/LG_Aircon_MQTT_interface
@@ -90,10 +86,10 @@ Note: an alternative for the LIN transceiver is the opto-isolator design used he
 
 # Firmware
 I used the following steps to build the ESPHome firmware, flash it on the device, and add the controller in Home Assistant:
-1. Clone this repository and navigate to the `esphome` directory.
+1. Clone this repository and navigate to its root directory.
 2. Install ESPHome command line tools on Linux: https://esphome.io/guides/installing_esphome.html
 3. Ensure the Python virtual environment is activated (`source venv/bin/activate`).
-4. Copy `template.yaml` to (for example) `lg-livingroom.yaml` and edit the lines marked with `XXX`.
+4. Copy `lg-controller-esp32-devkitc.yaml` to (for example) `lg-livingroom.yaml` and edit the `name` and `friendly_name` substitutions.
 5. Connect the ESP32 DevKitC board to your computer with a micro USB cable. This is only needed the first time, after that it can use OTA updates over wifi.
 6. Run `esphome run lg-livingroom.yaml` to build the firmware and upload it to the device.
 7. The device can now be added in Home Assistant (Settings => Devices & Services). HA will ask you for the encryption key from the YAML file.

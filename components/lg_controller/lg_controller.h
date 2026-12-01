@@ -235,6 +235,7 @@ class LGControllerComponent : public esphome::Component, public climate::Climate
   climate::ClimateAction compute_action_() const;
   bool update_action_();
   bool supports_eco_preset_();
+  void save_nvs_storage_();
   void publish_pipe_temperature_(sensor::Sensor *sensor, const char *name, uint8_t raw, int8_t value);
 };
 

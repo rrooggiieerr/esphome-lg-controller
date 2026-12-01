@@ -664,7 +664,7 @@ void LGControllerComponent::send_status_message() {
     // the offset changes, so it doesn't wear the flash.
     ESP_LOGD(TAG, "Storing temperature offset: %d", temperature_offset);
     this->nvs_storage_.temperature_offset = temperature_offset;
-    this->nvs_pref_.save(&this->nvs_storage_);
+    this->save_nvs_storage_();
   }
 
   target = target - this->temperature_offset_;
@@ -1116,17 +1116,16 @@ void LGControllerComponent::process_capabilities_message(MessageSender sender, c
     bool needsRestart = (this->nvs_storage_.capabilities_message[0] == 0);
 
     memcpy(this->nvs_storage_.capabilities_message, buffer, LGControllerComponent::MsgLen);
+    this->save_nvs_storage_();
 
     // If no capabilities were stored in NVS before, restart to make sure we get the correct traits for climate
     // No restart just on changes (which is unlikely anyway) to make sure we don't end up in a bootloop for faulty
-    // devices / communication
+    // devices / communication. Changed capabilities are saved and apply after the next restart.
     if (needsRestart) {
-      this->nvs_pref_.save(&this->nvs_storage_);
-      global_preferences->sync();
       ESP_LOGD(TAG, "restarting to apply initial capabilities");
       App.safe_reboot();
     } else {
-      ESP_LOGD(TAG, "updated device capabilities, manual restart required to take effect");
+      ESP_LOGI(TAG, "updated device capabilities, they take effect after the next restart");
     }
   }
 
@@ -1516,9 +1515,8 @@ void LGControllerComponent::process_type_b_settings_message(MessageSender sender
   if (missing != this->nvs_storage_.missing_pipe_sensors) {
     bool newly_missing = (missing & ~this->nvs_storage_.missing_pipe_sensors) != 0;
     this->nvs_storage_.missing_pipe_sensors = missing;
-    this->nvs_pref_.save(&this->nvs_storage_);
+    this->save_nvs_storage_();
     if (newly_missing) {
-      global_preferences->sync();
       ESP_LOGI(TAG, "Unit doesn't report some pipe temperatures (0x%02X), restarting to hide them", missing);
       App.safe_reboot();
     } else {
@@ -1558,6 +1556,14 @@ climate::ClimateAction LGControllerComponent::compute_action_() const {
     default:
       return climate::CLIMATE_ACTION_IDLE;
   }
+}
+
+// Saves NVSStorage and writes it to flash straight away. ESPHome otherwise batches writes
+// (flash_write_interval), so a power loss soon after a change would lose it. These values
+// change rarely, so the extra flash writes don't matter.
+void LGControllerComponent::save_nvs_storage_() {
+  this->nvs_pref_.save(&this->nvs_storage_);
+  global_preferences->sync();
 }
 
 // Whether the unit supports the energy saving function, offered as the ECO preset.

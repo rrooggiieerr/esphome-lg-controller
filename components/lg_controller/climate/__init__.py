@@ -29,7 +29,9 @@ def validate_visual_temperatures(config):
 
 
 CONFIG_SCHEMA = cv.All(
-    climate.climate_schema(LGControllerComponent)
+    # Declare the entity as a plain Climate. climate_schema declares an ID of the class it is given,
+    # and an extra LGControllerComponent ID would make the lg_controller_id lookup ambiguous.
+    climate.climate_schema(climate.Climate)
     .extend(
         {
             cv.GenerateID(CONF_LG_CONTROLLER_ID): cv.use_id(LGControllerComponent),

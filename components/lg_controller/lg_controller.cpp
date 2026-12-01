@@ -531,7 +531,7 @@ void LGControllerComponent::send_status_message() {
         b |= 4 << 5;
         break;
       default:
-        ESP_LOGE(TAG, "unknown fan mode %u, using Medium", this->fan_mode);
+        ESP_LOGE(TAG, "unknown fan mode %u, using Medium", static_cast<unsigned>(this->fan_mode.value()));
         b |= 1 << 5;
         break;
     }

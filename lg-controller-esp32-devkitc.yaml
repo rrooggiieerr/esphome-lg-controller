@@ -186,4 +186,4 @@ number:
 climate:
   - platform: lg_controller
     id: lg_climate
-    name: Heatpump
+    name: None

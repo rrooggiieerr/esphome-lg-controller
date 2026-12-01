@@ -1,8 +1,8 @@
 from esphome import pins
 import esphome.codegen as cg
-from esphome.components import climate, uart
+from esphome.components import climate, sensor, uart
 import esphome.config_validation as cv
-from esphome.const import CONF_ID, CONF_RX_PIN, CONF_SENSOR
+from esphome.const import CONF_ID, CONF_RX_PIN
 
 DEPENDENCIES = ["uart"]
 CODEOWNERS = ["@JanM321", "@rrooggiieerr"]
@@ -22,7 +22,7 @@ CONFIG_SCHEMA = cv.All(
         {
             cv.GenerateID(): cv.declare_id(LGControllerComponent),
             cv.Required(CONF_RX_PIN): pins.gpio_input_pin_schema,
-            cv.Optional(TEMPERATURE_SENSOR): cv.use_id(CONF_SENSOR),
+            cv.Optional(TEMPERATURE_SENSOR): cv.use_id(sensor.Sensor),
             cv.Optional(SLAVE): cv.boolean,
             cv.Optional(FAHRENHEIT): cv.boolean,
         }

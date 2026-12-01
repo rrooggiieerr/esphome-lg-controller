@@ -94,11 +94,6 @@ binary_sensor:
       ignore_strapping_warning: True
     internal: True
   - platform: lg_controller
-    id: lg_defrost
-    name: Defrost
-    entity_id: defrost
-    entity_category: diagnostic
-  - platform: lg_controller
     id: lg_preheat
     name: Preheat
     entity_id: preheat

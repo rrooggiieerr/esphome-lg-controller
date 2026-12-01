@@ -16,7 +16,6 @@ namespace lg_controller {
 static constexpr size_t MIN_TEMP_SETPOINT = 16;
 static constexpr size_t MAX_TEMP_SETPOINT = 30;
 
-#define LG_ENTITY_DEFROST "defrost"
 #define LG_ENTITY_PREHEAT "preheat"
 #define LG_ENTITY_OUTDOOR "outdoor"
 #define LG_ENTITY_AUTO_DRY_ACTIVE "auto_dry_active"
@@ -113,8 +112,6 @@ class LGControllerComponent : public esphome::Component, public climate::Climate
   void add_entity(std::string entity_id, sensor::Sensor *entity);
   void add_entity(std::string entity_id, switch_::Switch *entity);
 
-  void set_defrost(bool defrost) { this->defrost_ = defrost; }
-
  protected:
   static constexpr size_t MsgLen = 13;
 
@@ -141,14 +138,16 @@ class LGControllerComponent : public esphome::Component, public climate::Climate
   sensor::Sensor *pipe_temp_in_{nullptr};
   sensor::Sensor *pipe_temp_mid_{nullptr};
   sensor::Sensor *pipe_temp_out_{nullptr};
+  // Defrost is reported through the climate action (CLIMATE_ACTION_DEFROSTING).
   bool defrost_ = false;
-  binary_sensor::BinarySensor *defrost_entity_{nullptr};
   bool preheat_ = false;
   binary_sensor::BinarySensor *preheat_entity_{nullptr};
   bool outdoor_ = false;
   binary_sensor::BinarySensor *outdoor_entity_{nullptr};
   binary_sensor::BinarySensor *auto_dry_active_entity_{nullptr};
   uint32_t last_outdoor_change_millis_ = 0;
+  // Set by the unit in heating mode (status byte 4, 0x40). Tells heating from cooling in auto mode.
+  bool unit_heating_ = false;
 
   bool purifier_ = false;
   switch_::Switch *purifier_entity_{nullptr};
@@ -226,6 +225,8 @@ class LGControllerComponent : public esphome::Component, public climate::Climate
   void process_type_b_settings_message(MessageSender sender, const uint8_t *buffer);
   void update();
   bool check_can_send_();
+  climate::ClimateAction compute_action_() const;
+  bool update_action_();
   void publish_pipe_temperature_(sensor::Sensor *sensor, const char *name, uint8_t raw, int8_t value);
 };
 

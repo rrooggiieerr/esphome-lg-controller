@@ -128,7 +128,8 @@ void LGControllerComponent::configure_capabilities() {
   swing_modes.insert(climate::CLIMATE_SWING_VERTICAL);
   swing_modes.insert(climate::CLIMATE_SWING_HORIZONTAL);
 
-  this->supported_traits_.add_feature_flags(climate::CLIMATE_SUPPORTS_CURRENT_TEMPERATURE);
+  this->supported_traits_.add_feature_flags(climate::CLIMATE_SUPPORTS_CURRENT_TEMPERATURE |
+                                            climate::CLIMATE_SUPPORTS_ACTION);
   this->supported_traits_.set_visual_min_temperature(MIN_TEMP_SETPOINT);
   this->supported_traits_.set_visual_max_temperature(MAX_TEMP_SETPOINT);
   this->supported_traits_.set_visual_current_temperature_step(this->fahrenheit_ ? 1 : 0.5);
@@ -293,6 +294,7 @@ void LGControllerComponent::control(const climate::ClimateCall &call) {
     set_swing_mode(*call.get_swing_mode());
   }
   this->set_changed();
+  this->update_action_();
   this->publish_state();
 }
 
@@ -432,15 +434,10 @@ void LGControllerComponent::set_swing_mode(climate::ClimateSwingMode mode) {
 void LGControllerComponent::add_entity(std::string entity_id, binary_sensor::BinarySensor *entity) {
   ESP_LOGD(TAG, "Adding binary sensor entity for id %s", entity_id.c_str());
 
-  if (entity_id == LG_ENTITY_DEFROST) {
-    this->defrost_entity_ = entity;
-    //		entity->publish_state(this->defrost_);
-  } else if (entity_id == LG_ENTITY_PREHEAT) {
+  if (entity_id == LG_ENTITY_PREHEAT) {
     this->preheat_entity_ = entity;
-    //		entity->publish_state(this->defrost_);
   } else if (entity_id == LG_ENTITY_OUTDOOR) {
     this->outdoor_entity_ = entity;
-    //		entity->publish_state(this->defrost_);
   } else if (entity_id == LG_ENTITY_AUTO_DRY_ACTIVE) {
     this->auto_dry_active_entity_ = entity;
   }
@@ -867,8 +864,6 @@ void LGControllerComponent::process_status_message(MessageSender sender, const u
   // change.
 
   this->defrost_ = buffer[3] & 0x4;
-  if (this->defrost_entity_ != nullptr)
-    this->defrost_entity_->publish_state(this->defrost_);
   this->preheat_ = buffer[3] & 0x8;
   if (this->preheat_entity_ != nullptr)
     this->preheat_entity_->publish_state(this->preheat_);
@@ -891,6 +886,14 @@ void LGControllerComponent::process_status_message(MessageSender sender, const u
     this->outdoor_entity_->publish_state(this->outdoor_);
   if (outdoor_changed) {
     this->last_outdoor_change_millis_ = millis();
+  }
+
+  if (sender == MessageSender::Unit) {
+    this->unit_heating_ = buffer[4] & 0x40;
+  }
+  // Publish the action now: the rest of this function may return early while a change is pending.
+  if (this->update_action_()) {
+    this->publish_state();
   }
 
   if (sender == MessageSender::Unit && this->auto_dry_entity_ != nullptr) {
@@ -1026,6 +1029,7 @@ void LGControllerComponent::process_status_message(MessageSender sender, const u
     }
   }
 
+  this->update_action_();
   publish_state();
 }
 
@@ -1461,6 +1465,40 @@ void LGControllerComponent::publish_pipe_temperature_(sensor::Sensor *sensor, co
     return;
   ESP_LOGD(TAG, "Received pipe temperature %s %d (raw 0x%02X)", name, value, raw);
   sensor->publish_state(value == INT8_MIN ? NAN : float(value));
+}
+
+// What the unit is currently doing, derived from the mode and the status flags.
+climate::ClimateAction LGControllerComponent::compute_action_() const {
+  if (this->mode == climate::CLIMATE_MODE_OFF)
+    return climate::CLIMATE_ACTION_OFF;
+  if (this->defrost_)
+    return climate::CLIMATE_ACTION_DEFROSTING;
+  switch (this->mode) {
+    case climate::CLIMATE_MODE_FAN_ONLY:
+      return climate::CLIMATE_ACTION_FAN;
+    case climate::CLIMATE_MODE_DRY:
+      return climate::CLIMATE_ACTION_DRYING;
+    case climate::CLIMATE_MODE_COOL:
+      return this->outdoor_ ? climate::CLIMATE_ACTION_COOLING : climate::CLIMATE_ACTION_IDLE;
+    case climate::CLIMATE_MODE_HEAT:
+      // During preheat the unit warms the coil before the fan starts.
+      return (this->outdoor_ || this->preheat_) ? climate::CLIMATE_ACTION_HEATING : climate::CLIMATE_ACTION_IDLE;
+    case climate::CLIMATE_MODE_HEAT_COOL:
+      if (!this->outdoor_)
+        return climate::CLIMATE_ACTION_IDLE;
+      return this->unit_heating_ ? climate::CLIMATE_ACTION_HEATING : climate::CLIMATE_ACTION_COOLING;
+    default:
+      return climate::CLIMATE_ACTION_IDLE;
+  }
+}
+
+// Updates the action. Returns true if it changed.
+bool LGControllerComponent::update_action_() {
+  climate::ClimateAction action = this->compute_action_();
+  if (action == this->action)
+    return false;
+  this->action = action;
+  return true;
 }
 
 // Returns true if the bus has been idle long enough to send. Never blocks: if the bus has

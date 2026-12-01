@@ -46,7 +46,7 @@ Features currently available in Home Assistant:
 * Switch for external vs internal thermistor.
 * Switch for air purifier (plasma) on/off.
 * Switch and binary sensor for Auto Dry (also known as Auto Clean) feature. Used to dry indoor unit when it's turned off after cooling/dehumidifying.
-* Sensors for reporting outdoor unit on/off, defrost, preheat, error code.
+* Sensors for reporting outdoor unit on/off, preheat, error code. Defrost is shown as the climate entity's current action.
 * Sensors for reporting in/mid/out pipe temperatures (if supported by unit).
 * Input field for sleep timer from 0 to 420 minutes (0 turns off the sleep timer).
 * Input fields for fan speed installer setting (to fine-tune fan speeds, 0-255 with 0 being factory default). This is installer setting 3 (ESP Setting) on LG controllers.

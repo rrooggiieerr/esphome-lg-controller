@@ -1,9 +1,8 @@
+from esphome import pins
 import esphome.codegen as cg
+from esphome.components import climate, uart
 import esphome.config_validation as cv
 from esphome.const import CONF_ID, CONF_RX_PIN, CONF_SENSOR
-
-from esphome import pins
-from esphome.components import climate, uart
 
 DEPENDENCIES = ["uart"]
 CODEOWNERS = ["@JanM321", "@rrooggiieerr"]

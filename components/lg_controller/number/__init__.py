@@ -1,8 +1,7 @@
 import esphome.codegen as cg
+from esphome.components import lg_controller, number
 import esphome.config_validation as cv
 from esphome.const import CONF_ID
-
-from esphome.components import lg_controller, number
 
 from .. import ENTITY_ID, LG_DEVICE_SCHEMA, lg_controller_ns
 

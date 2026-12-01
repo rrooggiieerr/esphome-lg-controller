@@ -7,9 +7,9 @@ namespace esphome {
 namespace lg_controller {
 
 class LGBinarySensor : public LGEntity, public binary_sensor::BinarySensor, public Component {
-public:
-	void set_entity_id(std::string entity);
-	void dump_config() override;
+ public:
+  void set_entity_id(std::string entity);
+  void dump_config() override;
 };
 
 }  // namespace lg_controller

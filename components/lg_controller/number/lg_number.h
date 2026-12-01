@@ -6,12 +6,13 @@
 namespace esphome {
 namespace lg_controller {
 
-class LGNumber: public LGEntity, public number::Number, public Component {
-public:
-	void set_entity_id(std::string entity_id);
-	void dump_config() override;
-protected:
-	void control(float value) override;
+class LGNumber : public LGEntity, public number::Number, public Component {
+ public:
+  void set_entity_id(std::string entity_id);
+  void dump_config() override;
+
+ protected:
+  void control(float value) override;
 };
 
 }  // namespace lg_controller

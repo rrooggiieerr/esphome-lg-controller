@@ -1,8 +1,7 @@
 import esphome.codegen as cg
+from esphome.components import binary_sensor, lg_controller
 import esphome.config_validation as cv
 from esphome.const import CONF_ID
-
-from esphome.components import binary_sensor, lg_controller
 
 from .. import ENTITY_ID, LG_DEVICE_SCHEMA, lg_controller_ns
 

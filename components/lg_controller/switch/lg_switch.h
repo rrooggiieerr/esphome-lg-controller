@@ -13,8 +13,10 @@ class LGSwitch : public LGEntity, public switch_::Switch, public Component {
 
   void write_state(bool state) {
     publish_state(state);
-    if (parent_ != nullptr)
+    if (parent_ != nullptr) {
+      this->set_state(state);
       this->parent_->set_changed();
+    }
   }
   void dump_config() override;
   void set_state(bool state);

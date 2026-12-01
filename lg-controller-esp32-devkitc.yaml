@@ -62,18 +62,22 @@ lg_controller:
 
 sensor:
   - platform: lg_controller
+    id: lg_error_code
     name: Error Code
     entity_id: error_code
     entity_category: diagnostic
   - platform: lg_controller
+    id: lg_pipe_temperature_in
     name: Pipe Temperature In
     entity_id: pipe_temperature_in
     entity_category: diagnostic
   - platform: lg_controller
+    id: lg_pipe_temperature_mid
     name: Pipe Temperature Mid
     entity_id: pipe_temperature_mid
     entity_category: diagnostic
   - platform: lg_controller
+    id: lg_pipe_temperature_out
     name: Pipe Temperature Out
     entity_id: pipe_temperature_out
     entity_category: diagnostic
@@ -90,79 +94,96 @@ binary_sensor:
       ignore_strapping_warning: True
     internal: True
   - platform: lg_controller
+    id: lg_defrost
     name: Defrost
     entity_id: defrost
     entity_category: diagnostic
   - platform: lg_controller
+    id: lg_preheat
     name: Preheat
     entity_id: preheat
     entity_category: diagnostic
   - platform: lg_controller
+    id: lg_outdoor
     name: Outdoor Unit
     entity_id: outdoor
     entity_category: diagnostic
   - platform: lg_controller
+    id: lg_auto_dry_active
     name: Auto Dry Active
     entity_id: auto_dry_active
     entity_category: diagnostic
 
 switch:
   - platform: lg_controller
+    id: lg_air_purifier
     name: Air Purifier
     entity_id: air_purifier
   - platform: lg_controller
+    id: lg_internal_thermistor
     name: Internal Thermistor
     entity_id: internal_thermistor
     entity_category: config
   - platform: lg_controller
+    id: lg_auto_dry
     name: Auto Dry
     entity_id: auto_dry
 
 select:
   - platform: lg_controller
+    id: lg_vane_position_1
     name: Vane Position
     entity_id: vane_position_1
   - platform: lg_controller
+    id: lg_vane_position_2
     name: Vane Position 2
     entity_id: vane_position_2
   - platform: lg_controller
+    id: lg_vane_position_3
     name: Vane Position 3
     entity_id: vane_position_3
   - platform: lg_controller
+    id: lg_vane_position_4
     name: Vane Position 4
     entity_id: vane_position_4
   - platform: lg_controller
+    id: lg_overheating
     name: Overheating  # Installer setting 15.
     entity_id: overheating
     entity_category: config
 
 number:
   - platform: lg_controller
+    id: lg_fan_speed_slow
     entity_id: fan_speed_slow
     name: "Fan Speed Slow"
     mode: box
     entity_category: config
   - platform: lg_controller
+    id: lg_fan_speed_low
     entity_id: fan_speed_low
     name: "Fan Speed Low"
     mode: box
     entity_category: config
   - platform: lg_controller
+    id: lg_fan_speed_medium
     entity_id: fan_speed_medium
     name: "Fan Speed Medium"
     mode: box
     entity_category: config
   - platform: lg_controller
+    id: lg_fan_speed_high
     entity_id: fan_speed_high
     name: "Fan Speed High"
-    id: fan_speed_high
     mode: box
     entity_category: config
   - platform: lg_controller
+    id: lg_sleep_timer
     entity_id: sleep_timer
     name: "Sleep Timer"
     mode: box
 
 climate:
   - platform: lg_controller
+    id: lg_climate
     name: Heatpump

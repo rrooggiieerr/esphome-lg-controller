@@ -1,5 +1,9 @@
+#include "lg_controller.h"
 #include "temp_conversion.h"
+#include "esphome/core/alloc_helpers.h"
+#include "esphome/core/application.h"
 #include "esphome/core/log.h"
+#include "esphome/core/preferences.h"
 
 #include <algorithm>
 #include <cmath>

@@ -52,8 +52,6 @@ async def to_code(config):
 CONF_LG_CONTROLLER_ID = "lg_controller_id"
 ENTITY_ID = "entity_id"
 
-LGDevice = lg_controller_ns.class_("LGDevice")
-
 LG_DEVICE_SCHEMA = cv.Schema(
     {
         cv.GenerateID(CONF_LG_CONTROLLER_ID): cv.use_id(LGControllerComponent),

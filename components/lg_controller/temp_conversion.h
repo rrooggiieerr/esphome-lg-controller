@@ -1,6 +1,9 @@
 #pragma once
 
-#include "esphome.h"
+#include <cmath>
+#include <cstdint>
+
+#include "esphome/core/helpers.h"
 
 namespace esphome {
 namespace lg_controller {

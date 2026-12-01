@@ -1,6 +1,10 @@
 #include "temp_conversion.h"
 #include "esphome/core/log.h"
 
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
 #include <set>
 
 namespace esphome {
@@ -909,10 +913,6 @@ void LGControllerComponent::process_status_message(MessageSender sender, const u
     return;
   }
 
-  if (sender != MessageSender::Slave) {
-    memcpy(this->last_recv_status_, buffer, LGControllerComponent::MsgLen);
-  }
-
   uint8_t b = buffer[1];
   if ((b & 0x2) == 0) {
     this->mode = climate::CLIMATE_MODE_OFF;
@@ -962,6 +962,10 @@ void LGControllerComponent::process_status_message(MessageSender sender, const u
       ESP_LOGE(TAG, "received unexpected fan mode from AC (%u)", fan_val);
       *had_error = true;
       return;
+  }
+
+  if (sender != MessageSender::Slave) {
+    memcpy(this->last_recv_status_, buffer, LGControllerComponent::MsgLen);
   }
 
   this->purifier_ = buffer[2] & 0x4;

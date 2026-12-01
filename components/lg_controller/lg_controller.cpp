@@ -215,6 +215,15 @@ void LGControllerComponent::configure_capabilities() {
     this->internal_thermistor_entity_->set_internal(this->slave_);
   if (this->sleep_timer_ != nullptr)
     this->sleep_timer_->set_internal(this->slave_);
+
+  // Hide the pipe temperature sensors the unit doesn't have, as learned from earlier CB messages.
+  const uint8_t missing = this->nvs_storage_.missing_pipe_sensors;
+  if (this->pipe_temp_in_ != nullptr && (missing & PIPE_SENSOR_IN))
+    this->pipe_temp_in_->set_internal(true);
+  if (this->pipe_temp_out_ != nullptr && (missing & PIPE_SENSOR_OUT))
+    this->pipe_temp_out_->set_internal(true);
+  if (this->pipe_temp_mid_ != nullptr && (missing & PIPE_SENSOR_MID))
+    this->pipe_temp_mid_->set_internal(true);
 }
 
 void LGControllerComponent::setup() {
@@ -1416,35 +1425,42 @@ void LGControllerComponent::process_type_b_settings_message(MessageSender sender
   static_assert(sizeof(PipeTempTable) == 256);
   static_assert(PipeTempTable[UINT8_MAX] == INT8_MIN);
 
-  int8_t pipe_temp_in = PipeTempTable[buffer[3]];
-  if (this->pipe_temp_in_ != nullptr) {
-    ESP_LOGD(TAG, "Received pipe temperature in %d", pipe_temp_in);
-    if (pipe_temp_in == INT8_MIN) {
-      this->pipe_temp_in_->set_internal(true);
-    } else {
-      this->pipe_temp_in_->publish_state(pipe_temp_in);
-    }
-  }
+  // A raw value of 0xFF means the unit doesn't have that sensor. Other values outside the
+  // table's range are treated as a temporarily invalid reading.
+  uint8_t missing = 0;
+  if (buffer[3] == 0xFF)
+    missing |= PIPE_SENSOR_IN;
+  if (buffer[4] == 0xFF)
+    missing |= PIPE_SENSOR_OUT;
+  if (buffer[5] == 0xFF)
+    missing |= PIPE_SENSOR_MID;
 
-  int8_t pipe_temp_out = PipeTempTable[buffer[4]];
-  if (this->pipe_temp_out_ != nullptr) {
-    ESP_LOGD(TAG, "Received pipe temperature out %d", pipe_temp_out);
-    if (pipe_temp_out == INT8_MIN) {
-      this->pipe_temp_out_->set_internal(true);
-    } else {
-      this->pipe_temp_out_->publish_state(pipe_temp_out);
-    }
-  }
+  this->publish_pipe_temperature_(this->pipe_temp_in_, "in", buffer[3], PipeTempTable[buffer[3]]);
+  this->publish_pipe_temperature_(this->pipe_temp_out_, "out", buffer[4], PipeTempTable[buffer[4]]);
+  this->publish_pipe_temperature_(this->pipe_temp_mid_, "mid", buffer[5], PipeTempTable[buffer[5]]);
 
-  int8_t pipe_temp_mid = PipeTempTable[buffer[5]];
-  if (this->pipe_temp_mid_ != nullptr) {
-    ESP_LOGD(TAG, "Received pipe temperature mid %d", pipe_temp_mid);
-    if (pipe_temp_mid == INT8_MIN) {
-      this->pipe_temp_mid_->set_internal(true);
+  // Entities can only be hidden during setup, so store which sensors are missing and reboot to
+  // hide them. Only reboot when a sensor newly goes missing, so this happens at most once.
+  if (missing != this->nvs_storage_.missing_pipe_sensors) {
+    bool newly_missing = (missing & ~this->nvs_storage_.missing_pipe_sensors) != 0;
+    this->nvs_storage_.missing_pipe_sensors = missing;
+    this->nvs_pref_.save(&this->nvs_storage_);
+    if (newly_missing) {
+      global_preferences->sync();
+      ESP_LOGI(TAG, "Unit doesn't report some pipe temperatures (0x%02X), restarting to hide them", missing);
+      App.safe_reboot();
     } else {
-      this->pipe_temp_mid_->publish_state(pipe_temp_mid);
+      ESP_LOGI(TAG, "Pipe temperature sensors changed (0x%02X), restart to show them", missing);
     }
   }
+}
+
+void LGControllerComponent::publish_pipe_temperature_(sensor::Sensor *sensor, const char *name, uint8_t raw,
+                                                      int8_t value) {
+  if (sensor == nullptr)
+    return;
+  ESP_LOGD(TAG, "Received pipe temperature %s %d (raw 0x%02X)", name, value, raw);
+  sensor->publish_state(value == INT8_MIN ? NAN : float(value));
 }
 
 // Returns true if the bus has been idle long enough to send. Never blocks: if the bus has

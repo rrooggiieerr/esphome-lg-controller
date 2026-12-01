@@ -191,11 +191,15 @@ class LGControllerComponent : public esphome::Component, public climate::Climate
   bool active_reservation_ = false;
   bool ignore_sleep_timer_callback_ = false;
 
-  uint32_t NVS_STORAGE_VERSION = 2843655U;  // Change version if the NVSStorage struct changes
+  uint32_t NVS_STORAGE_VERSION = 2843656U;  // Change version if the NVSStorage struct changes
   struct NVSStorage {
     uint8_t capabilities_message[13] = {};
     int8_t temperature_offset = 0;
+    uint8_t missing_pipe_sensors = 0;
   };
+  static constexpr uint8_t PIPE_SENSOR_IN = 0x01;
+  static constexpr uint8_t PIPE_SENSOR_OUT = 0x02;
+  static constexpr uint8_t PIPE_SENSOR_MID = 0x04;
   NVSStorage nvs_storage_;
   ESPPreferenceObject nvs_pref_;
 
@@ -222,6 +226,7 @@ class LGControllerComponent : public esphome::Component, public climate::Climate
   void process_type_b_settings_message(MessageSender sender, const uint8_t *buffer);
   void update();
   bool check_can_send_();
+  void publish_pipe_temperature_(sensor::Sensor *sensor, const char *name, uint8_t raw, int8_t value);
 };
 
 class LGEntity {

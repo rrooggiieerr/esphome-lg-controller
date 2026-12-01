@@ -86,6 +86,8 @@ enum class LgCapability {
   ENERGY_USAGE_SETTING,
 
   AUTO_START_SETTING,
+
+  ENERGY_SAVING,
 };
 
 class LGControllerComponent : public esphome::Component, public climate::Climate, public uart::UARTDevice {
@@ -232,6 +234,7 @@ class LGControllerComponent : public esphome::Component, public climate::Climate
   bool check_can_send_();
   climate::ClimateAction compute_action_() const;
   bool update_action_();
+  bool supports_eco_preset_();
   void publish_pipe_temperature_(sensor::Sensor *sensor, const char *name, uint8_t raw, int8_t value);
 };
 

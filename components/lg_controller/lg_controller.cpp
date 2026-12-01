@@ -101,6 +101,9 @@ bool LGControllerComponent::parse_capability(LgCapability capability) {
     case LgCapability::ENERGY_USAGE_SETTING:
       return (this->nvs_storage_.capabilities_message[9] & 0x10) != 0;
 
+    case LgCapability::ENERGY_SAVING:
+      return (this->nvs_storage_.capabilities_message[5] & 0x01) != 0;
+
     case LgCapability::AUTO_START_SETTING:
       return (this->nvs_storage_.capabilities_message[11] & 0x01) != 0;
   }
@@ -173,6 +176,14 @@ void LGControllerComponent::configure_capabilities() {
     if (parse_capability(LgCapability::FAN_POWER))
       custom_fan_modes.push_back(FAN_MODE_POWER);
     this->set_supported_custom_fan_modes(custom_fan_modes);
+
+    // The energy saving function is offered as the ECO preset.
+    if (parse_capability(LgCapability::ENERGY_SAVING)) {
+      climate::ClimatePresetMask presets;
+      presets.insert(climate::CLIMATE_PRESET_NONE);
+      presets.insert(climate::CLIMATE_PRESET_ECO);
+      this->supported_traits_.set_supported_presets(presets);
+    }
 
     climate::ClimateSwingModeMask override_swing_modes;
     override_swing_modes.insert(climate::CLIMATE_SWING_OFF);
@@ -305,6 +316,9 @@ void LGControllerComponent::control(const climate::ClimateCall &call) {
   }
   if (call.get_swing_mode().has_value()) {
     set_swing_mode(*call.get_swing_mode());
+  }
+  if (call.get_preset().has_value()) {
+    this->set_preset_(*call.get_preset());
   }
   this->set_changed();
   this->update_action_();
@@ -658,6 +672,14 @@ void LGControllerComponent::send_status_message() {
   // Byte 5. Unchanged except for the low bit which indicates the target temperature has a
   // 0.5 fractional part.
   this->send_buf_[5] = this->last_recv_status_[5] & ~0x1;
+  // Energy saving function (ECO preset). Without support, keep the unit's value.
+  if (this->supports_eco_preset_()) {
+    if (this->preset.has_value() && *this->preset == climate::CLIMATE_PRESET_ECO) {
+      this->send_buf_[5] |= 0x2;
+    } else {
+      this->send_buf_[5] &= ~0x2;
+    }
+  }
   if (target - uint8_t(target) == 0.5) {
     this->send_buf_[5] |= 0x1;
   }
@@ -1036,6 +1058,10 @@ void LGControllerComponent::process_status_message(MessageSender sender, const u
   this->purifier_ = buffer[2] & 0x4;
   if (this->purifier_entity_ != nullptr)
     this->purifier_entity_->publish_state(this->purifier_);
+
+  if (this->supports_eco_preset_()) {
+    this->set_preset_((buffer[5] & 0x2) ? climate::CLIMATE_PRESET_ECO : climate::CLIMATE_PRESET_NONE);
+  }
 
   bool horiz_swing = buffer[2] & 0x40;
   bool vert_swing = buffer[2] & 0x80;
@@ -1532,6 +1558,11 @@ climate::ClimateAction LGControllerComponent::compute_action_() const {
     default:
       return climate::CLIMATE_ACTION_IDLE;
   }
+}
+
+// Whether the unit supports the energy saving function, offered as the ECO preset.
+bool LGControllerComponent::supports_eco_preset_() {
+  return this->nvs_storage_.capabilities_message[0] != 0 && this->parse_capability(LgCapability::ENERGY_SAVING);
 }
 
 // Updates the action. Returns true if it changed.

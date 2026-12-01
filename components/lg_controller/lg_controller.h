@@ -16,6 +16,11 @@ namespace lg_controller {
 static constexpr size_t MIN_TEMP_SETPOINT = 16;
 static constexpr size_t MAX_TEMP_SETPOINT = 30;
 
+// Fan speeds without a built-in ESPHome fan mode, offered as custom fan modes.
+static constexpr const char *FAN_MODE_LOW_MEDIUM = "Low-Medium";
+static constexpr const char *FAN_MODE_MEDIUM_HIGH = "Medium-High";
+static constexpr const char *FAN_MODE_POWER = "Power";
+
 #define LG_ENTITY_PREHEAT "preheat"
 #define LG_ENTITY_OUTDOOR "outdoor"
 #define LG_ENTITY_AUTO_DRY_ACTIVE "auto_dry_active"

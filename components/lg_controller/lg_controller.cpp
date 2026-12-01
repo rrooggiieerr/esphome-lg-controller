@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <cstring>
 #include <set>
+#include <vector>
 
 namespace esphome {
 namespace lg_controller {
@@ -164,6 +165,15 @@ void LGControllerComponent::configure_capabilities() {
       override_fan_modes.insert(climate::CLIMATE_FAN_HIGH);
     this->supported_traits_.set_supported_fan_modes(override_fan_modes);
 
+    std::vector<const char *> custom_fan_modes;
+    if (parse_capability(LgCapability::FAN_LOW_MEDIUM))
+      custom_fan_modes.push_back(FAN_MODE_LOW_MEDIUM);
+    if (parse_capability(LgCapability::FAN_MEDIUM_HIGH))
+      custom_fan_modes.push_back(FAN_MODE_MEDIUM_HIGH);
+    if (parse_capability(LgCapability::FAN_POWER))
+      custom_fan_modes.push_back(FAN_MODE_POWER);
+    this->set_supported_custom_fan_modes(custom_fan_modes);
+
     climate::ClimateSwingModeMask override_swing_modes;
     override_swing_modes.insert(climate::CLIMATE_SWING_OFF);
     if (parse_capability(LgCapability::VERTICAL_SWING) && parse_capability(LgCapability::HORIZONTAL_SWING))
@@ -242,19 +252,20 @@ void LGControllerComponent::setup() {
     ESP_LOGW(TAG, "Ignoring invalid stored temperature offset: %d", stored_offset);
   }
 
+  // Configure climate traits and entities based on the capabilities message (if available).
+  // This runs before restoring the state, which only restores fan modes the traits support.
+  this->configure_capabilities();
+
   auto restore = this->restore_state_();
   if (restore.has_value()) {
     restore->apply(this);
   } else {
     this->mode = climate::CLIMATE_MODE_OFF;
     this->target_temperature = 20;
-    this->fan_mode = climate::CLIMATE_FAN_MEDIUM;
+    this->set_fan_mode_(climate::CLIMATE_FAN_MEDIUM);
     this->swing_mode = climate::CLIMATE_SWING_OFF;
     this->publish_state();
   }
-
-  // Configure climate traits and entities based on the capabilities message (if available)
-  this->configure_capabilities();
 
   while (this->available() > 0) {
     uint8_t b;
@@ -287,8 +298,10 @@ void LGControllerComponent::control(const climate::ClimateCall &call) {
       this->target_temperature = float(MAX_TEMP_SETPOINT);
     }
   }
-  if (call.get_fan_mode().has_value()) {
-    this->fan_mode = *call.get_fan_mode();
+  if (call.has_custom_fan_mode()) {
+    this->set_custom_fan_mode_(call.get_custom_fan_mode());
+  } else if (call.get_fan_mode().has_value()) {
+    this->set_fan_mode_(*call.get_fan_mode());
   }
   if (call.get_swing_mode().has_value()) {
     set_swing_mode(*call.get_swing_mode());
@@ -539,8 +552,19 @@ void LGControllerComponent::send_status_message() {
       break;
   }
 
-  // Check if fan_mode has a value before dereferencing
-  if (this->fan_mode.has_value()) {
+  if (this->has_custom_fan_mode()) {
+    const char *custom = this->get_custom_fan_mode().c_str();
+    if (strcmp(custom, FAN_MODE_LOW_MEDIUM) == 0) {
+      b |= 5 << 5;
+    } else if (strcmp(custom, FAN_MODE_MEDIUM_HIGH) == 0) {
+      b |= 6 << 5;
+    } else if (strcmp(custom, FAN_MODE_POWER) == 0) {
+      b |= 7 << 5;
+    } else {
+      ESP_LOGE(TAG, "unknown custom fan mode %s, using Medium", custom);
+      b |= 1 << 5;
+    }
+  } else if (this->fan_mode.has_value()) {
     switch (this->fan_mode.value()) {
       case climate::CLIMATE_FAN_LOW:
         b |= 0 << 5;
@@ -562,6 +586,10 @@ void LGControllerComponent::send_status_message() {
         b |= 1 << 5;
         break;
     }
+  } else if (this->last_recv_status_[0] != 0) {
+    // No fan mode we can represent (e.g. a speed this unit isn't known to support): keep the
+    // unit's current fan speed instead of overwriting it.
+    b |= this->last_recv_status_[1] & 0xE0;
   } else {
     // Default to Medium if no fan mode is set
     ESP_LOGD(TAG, "no fan mode set, using Medium as default");
@@ -965,26 +993,40 @@ void LGControllerComponent::process_status_message(MessageSender sender, const u
   }
 
   uint8_t fan_val = b >> 5;
+  const char *custom_fan_mode = nullptr;
   switch (fan_val) {
     case 0:
-      this->fan_mode = climate::CLIMATE_FAN_LOW;
+      this->set_fan_mode_(climate::CLIMATE_FAN_LOW);
       break;
     case 1:
-      this->fan_mode = climate::CLIMATE_FAN_MEDIUM;
+      this->set_fan_mode_(climate::CLIMATE_FAN_MEDIUM);
       break;
     case 2:
-      this->fan_mode = climate::CLIMATE_FAN_HIGH;
+      this->set_fan_mode_(climate::CLIMATE_FAN_HIGH);
       break;
     case 3:
-      this->fan_mode = climate::CLIMATE_FAN_AUTO;
+      this->set_fan_mode_(climate::CLIMATE_FAN_AUTO);
       break;
     case 4:
-      this->fan_mode = climate::CLIMATE_FAN_QUIET;
+      this->set_fan_mode_(climate::CLIMATE_FAN_QUIET);
       break;
-    default:
-      ESP_LOGE(TAG, "received unexpected fan mode from AC (%u)", fan_val);
-      *had_error = true;
-      return;
+    case 5:
+      custom_fan_mode = FAN_MODE_LOW_MEDIUM;
+      break;
+    case 6:
+      custom_fan_mode = FAN_MODE_MEDIUM_HIGH;
+      break;
+    default:  // 7
+      custom_fan_mode = FAN_MODE_POWER;
+      break;
+  }
+  if (custom_fan_mode != nullptr && !this->set_custom_fan_mode_(custom_fan_mode) &&
+      !(this->has_custom_fan_mode() && strcmp(this->get_custom_fan_mode().c_str(), custom_fan_mode) == 0)) {
+    // The unit uses a speed its capabilities don't list. Show no fan mode rather than a wrong one;
+    // send_status_message() then keeps the unit's speed.
+    ESP_LOGW(TAG, "Unit uses fan speed %s, which its capabilities don't list", custom_fan_mode);
+    this->fan_mode.reset();
+    this->clear_custom_fan_mode_();
   }
 
   if (sender != MessageSender::Slave) {

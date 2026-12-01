@@ -1438,6 +1438,20 @@ void LGControllerComponent::process_type_b_settings_message(MessageSender sender
   }
 }
 
+// Returns true if the bus has been idle long enough to send. Never blocks: if the bus has
+// only just gone quiet, schedule a short retry instead of waiting here.
+bool LGControllerComponent::check_can_send_() {
+  if (this->available() > 0 || !this->rx_pin_.digital_read()) {
+    ESP_LOGD(TAG, "line busy, not sending yet");
+    return false;
+  }
+  if (millis() - this->last_recv_millis_ > 500) {
+    return true;
+  }
+  this->set_timeout("send_retry", 50, [this]() { this->update(); });
+  return false;
+}
+
 void LGControllerComponent::update() {
   ESP_LOGD(TAG, "update");
 
@@ -1532,29 +1546,16 @@ void LGControllerComponent::update() {
   // 500 ms might be overkill, but the device usually sends the same message twice with a
   // short delay (about 200 ms?) between them so let's not send there either to avoid
   // collisions.
-  auto check_can_send = [&]() -> bool {
-    while (true) {
-      if (this->available() > 0 || !this->rx_pin_.digital_read()) {
-        ESP_LOGD(TAG, "line busy, not sending yet");
-        return false;
-      }
-      if (millis() - millis_now > 500) {
-        return true;
-      }
-      delay(5);
-    }
-  };
-
   if (this->pending_type_a_settings_change_) {
     ESP_LOGD(TAG, "update sending type a settings");
-    if (check_can_send()) {
+    if (this->check_can_send_()) {
       this->send_type_a_settings_message();
     }
     return;
   }
   if (this->pending_type_b_settings_change_) {
     ESP_LOGD(TAG, "update sending type b settings");
-    if (check_can_send()) {
+    if (this->check_can_send_()) {
       this->send_type_b_settings_message(/* timed = */ false);
     }
     return;
@@ -1562,7 +1563,7 @@ void LGControllerComponent::update() {
   // Send an AB message every 10 minutes to request pipe temperature values.
   if (!this->slave_ && (millis_now - this->last_sent_recv_type_b_millis_) > 10 * 60 * 1000) {
     ESP_LOGD(TAG, "update Request pipe temperatures");
-    if (check_can_send()) {
+    if (this->check_can_send_()) {
       this->send_type_b_settings_message(/* timed = */ true);
     }
     return;
@@ -1572,7 +1573,7 @@ void LGControllerComponent::update() {
   // If the swing mode does not include vertical, then the vane will be set to the previous setting
   if (this->pending_status_change_) {
     ESP_LOGD(TAG, "update Send a status message if there is a pending change");
-    if (check_can_send()) {
+    if (this->check_can_send_()) {
       this->send_status_message();
       this->pending_type_a_settings_change_ = true;
     }
@@ -1582,7 +1583,7 @@ void LGControllerComponent::update() {
   // Slave controllers only send a status message when settings are changed.
   if ((!this->slave_ && millis_now - this->last_sent_status_millis_ > 20 * 1000)) {
     ESP_LOGD(TAG, "update Send a status message every 20 seconds");
-    if (check_can_send()) {
+    if (this->check_can_send_()) {
       this->send_status_message();
     }
     return;

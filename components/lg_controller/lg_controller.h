@@ -220,6 +220,7 @@ class LGControllerComponent : public esphome::Component, public climate::Climate
   void process_type_a_settings_message(MessageSender sender, const uint8_t *buffer);
   void process_type_b_settings_message(MessageSender sender, const uint8_t *buffer);
   void update();
+  bool check_can_send_();
 };
 
 class LGEntity {

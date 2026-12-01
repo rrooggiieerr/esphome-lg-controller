@@ -7,10 +7,12 @@
 # This has been tested with the LG PREMTB001 controller connected via a LIN bus
 # transceiver to a PL2303 TTL USB Serial Port adapter.
 
-import datetime
-import time
+import datetime as dt
 import sys
+import time
+
 import serial
+
 
 class ACEmulator:
     _last_sent_time = None
@@ -30,7 +32,10 @@ class ACEmulator:
             newpkt = self._serial.read(1)
             if not newpkt:
                 buffer = b""
-                if self._last_received_time and time.time() - self._last_received_time > 2:
+                if (
+                    self._last_received_time
+                    and time.time() - self._last_received_time > 2
+                ):
                     self.send_timed()
             else:
                 buffer += newpkt
@@ -41,22 +46,23 @@ class ACEmulator:
 
     def process(self, buffer):
         self._last_received_time = time.time()
-        print(datetime.datetime.now().time(), "read ", buffer.hex())
+        print(dt.datetime.now(dt.UTC).astimezone().time(), "read ", buffer.hex())
 
         if self.calc_checksum(buffer[0:12]) != buffer[12]:
             print("Invalid checksum!")
             return
 
         if buffer[0] == 0xA8:
-            ints = [i for i in buffer]
+            ints = [*buffer]
             self.print_status(ints)
-            ints[1] = ints[1] & 0xfe # clear changed flag
+            ints[1] = ints[1] & 0xFE  # clear changed flag
             self._last_status_response = ints
 
     def print_status(self, ints):
         def p(a, b):
-            print((a + ":").ljust(15),  b)
-        assert (ints[0] & 0x0f) == 0x08
+            print((a + ":").ljust(15), b)
+
+        assert (ints[0] & 0x0F) == 0x08
 
         p("On/off", "on" if (ints[1] & 0x02) else "off")
 
@@ -70,10 +76,10 @@ class ACEmulator:
 
         p("Plasma", "on" if (ints[2] & 0x04) else "off")
 
-        room_temp = (ints[7] & 0x3f) / 2 + 10
+        room_temp = (ints[7] & 0x3F) / 2 + 10
         p("Room temp", str(room_temp))
 
-        setpoint = float((ints[6] & 0xf) + 15)
+        setpoint = float((ints[6] & 0xF) + 15)
         if ints[5] & 0x1:
             setpoint += 0.5
         p("Setpoint", str(setpoint))
@@ -84,22 +90,22 @@ class ACEmulator:
     def send_timed(self):
         # Send capabilities message first.
         if self._last_sent_time is None:
-            self.send(b"\xC9\xC4\xEA\x1F\x81\x71\x00\x80\x02\x40\x04\x81")
+            self.send(b"\xc9\xc4\xea\x1f\x81\x71\x00\x80\x02\x40\x04\x81")
             return
 
         # Else send a status message every 30 seconds.
         if self._last_status_response and time.time() - self._last_sent_time > 30:
             status = self._last_status_response
-            status[0] = 0xc8
-            status[7] = int((25 - 10) * 2) & 0xff # room temp = 25C
+            status[0] = 0xC8
+            status[7] = int((25 - 10) * 2) & 0xFF  # room temp = 25C
 
             status_new = status[:]
 
             # Make changes to status_new here, for example:
-            status_new[5] |= 0x4 # Outdoor unit on.
+            status_new[5] |= 0x4  # Outdoor unit on.
 
             if status != status_new:
-                status_new[1] |= 0x01 # changed flag
+                status_new[1] |= 0x01  # changed flag
 
             self.send(bytes(status_new[0:12]))
             time.sleep(0.1)
@@ -109,7 +115,7 @@ class ACEmulator:
         assert len(message) == 12
         message += bytes([self.calc_checksum(message)])
 
-        print(datetime.datetime.now().time(), "write", message.hex())
+        print(dt.datetime.now(dt.UTC).astimezone().time(), "write", message.hex())
         self._serial.write(message)
         self._serial.flush()
 
@@ -122,9 +128,10 @@ class ACEmulator:
         if read_msg != message:
             print("Didn't match:", read_msg, message)
 
+
 if len(sys.argv) != 2:
     print("Usage: python3 ac-emulator.py /dev/ttyUSB0")
-    exit(1)
+    sys.exit(1)
 
 serial_port = sys.argv[1]
 emulator = ACEmulator(serial_port)

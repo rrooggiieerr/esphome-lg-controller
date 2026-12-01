@@ -59,7 +59,6 @@ lg_controller:
   rx_pin:
     number: GPIO26  # Keep in sync with UART rx_pin.
     allow_other_uses: true
-  name: LG Heatpump
 
 sensor:
   - platform: lg_controller
@@ -164,6 +163,6 @@ number:
     name: "Sleep Timer"
     mode: box
 
-# climate:
-#   - platform: lg_controller
-#     name: Heatpump
+climate:
+  - platform: lg_controller
+    name: Heatpump

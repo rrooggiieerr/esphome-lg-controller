@@ -255,6 +255,12 @@ void LGControllerComponent::control(const climate::ClimateCall &call) {
   }
   if (call.get_target_temperature().has_value()) {
     this->target_temperature = *call.get_target_temperature();
+    // Above MAX_TEMP_SETPOINT the temperature offset becomes positive, which can push the room
+    // temperature we send below the range the unit supports. Clamp the setpoint.
+    if (this->target_temperature > float(MAX_TEMP_SETPOINT)) {
+      ESP_LOGW(TAG, "Limiting target temperature %.1f to %u", this->target_temperature, unsigned(MAX_TEMP_SETPOINT));
+      this->target_temperature = float(MAX_TEMP_SETPOINT);
+    }
   }
   if (call.get_fan_mode().has_value()) {
     this->fan_mode = *call.get_fan_mode();
@@ -622,7 +628,11 @@ void LGControllerComponent::send_status_message() {
   }
   temp = temp - this->temperature_offset_;
   this->send_buf_[6] = (thermistor << 4) | ((uint8_t(target) - 15) & 0xf);
-  this->send_buf_[7] = (this->last_recv_status_[7] & 0xC0) | uint8_t((temp - 10) * 2);
+  // Room temperature is 6 bits (0-63 half degrees from 10C). Clamp so an out-of-range value
+  // (e.g. a large temperature offset) can't overflow the uint8_t conversion.
+  float room_bits = (temp - 10) * 2;
+  room_bits = room_bits < 0 ? 0 : (room_bits > 63 ? 63 : room_bits);
+  this->send_buf_[7] = (this->last_recv_status_[7] & 0xC0) | uint8_t(room_bits);
 
   // Bytes 8-10. Initialize bytes 8-9 to 0 to not echo back timer settings set by the AC.
   this->send_buf_[8] = 0;

@@ -18,8 +18,7 @@ LGControllerComponent = lg_controller_ns.class_(
 )
 
 CONFIG_SCHEMA = cv.All(
-    climate.climate_schema(LGControllerComponent)
-    .extend(
+    cv.Schema(
         {
             cv.GenerateID(): cv.declare_id(LGControllerComponent),
             cv.Required(CONF_RX_PIN): pins.gpio_input_pin_schema,
@@ -47,10 +46,9 @@ async def to_code(config):
 
     await cg.register_component(var, config)
     await uart.register_uart_device(var, config)
-    await climate.register_climate(var, config)
 
 
-# A schema to use for all LG Controller devices, all LG Controller integrations must extend this!
+# A schema to use for all LG Controller entities, all LG Controller integrations must extend this!
 CONF_LG_CONTROLLER_ID = "lg_controller_id"
 ENTITY_ID = "entity_id"
 
@@ -58,7 +56,6 @@ LGDevice = lg_controller_ns.class_("LGDevice")
 
 LG_DEVICE_SCHEMA = cv.Schema(
     {
-        # cv.GenerateID(CONF_ID): cv.declare_id(LGDevice),
         cv.GenerateID(CONF_LG_CONTROLLER_ID): cv.use_id(LGControllerComponent),
         cv.Required(ENTITY_ID): cv.valid_name,
     }

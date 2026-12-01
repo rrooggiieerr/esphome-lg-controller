@@ -141,11 +141,11 @@ class LGControllerComponent : public esphome::Component, public climate::Climate
   sensor::Sensor *pipe_temp_in_{nullptr};
   sensor::Sensor *pipe_temp_mid_{nullptr};
   sensor::Sensor *pipe_temp_out_{nullptr};
-  bool defrost_;
+  bool defrost_ = false;
   binary_sensor::BinarySensor *defrost_entity_{nullptr};
-  bool preheat_;
+  bool preheat_ = false;
   binary_sensor::BinarySensor *preheat_entity_{nullptr};
-  bool outdoor_;
+  bool outdoor_ = false;
   binary_sensor::BinarySensor *outdoor_entity_{nullptr};
   binary_sensor::BinarySensor *auto_dry_active_entity_{nullptr};
   uint32_t last_outdoor_change_millis_ = 0;

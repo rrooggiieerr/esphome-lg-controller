@@ -23,7 +23,7 @@ It's possible to connect multiple controllers to a single indoor unit, but one o
 The room temperature sensor is ignored for 'slave' controllers, so if you want to use this controller with an LG controller and use a Home Assistant temperature sensor, the LG controller must be set as 'slave'.
 
 ### Details
-There seem to be two different protocols that LG AC units and wall controllers use to communicate: 
+There seem to be two different protocols that LG AC units and wall controllers use to communicate:
 1. **6-byte protocol**: the controller sends a 6-byte message every four seconds or so and the AC unit responds with a 6-byte message. This is the more basic protocol and likely older because it doesn't support advanced features and settings. An ESPHome implementation of this is available here: https://github.com/Flameeyes/esphome-lg-pqrcuds0
 2. **13-byte [protocol](protocol.md)**: the controller sends a 13-byte status message every 20 seconds (or when there's a change in settings) and the AC unit sends a very similar status message every 60 seconds. There are also other message types for more advanced settings. **This is the one implemented here.**
 
@@ -39,7 +39,7 @@ See [protocol.md](protocol.md) for information about the protocol based on rever
 Features currently available in Home Assistant:
 * Operation mode (off, auto, cool, heat, dry/dehumidify, fan only).
 * Target temperature (0.5°C steps).
-* Use of a Home Assistant temperature sensor for room temperature (rounded to nearest 0.5°C). 
+* Use of a Home Assistant temperature sensor for room temperature (rounded to nearest 0.5°C).
 * Fan speed (slow, low, medium, high, auto).
 * Swing mode (off, vertical, horizontal, both).
 * Airflow up/down setting from 0-6 for up to 4 vanes (vane angle, with 0 being default for operation mode).

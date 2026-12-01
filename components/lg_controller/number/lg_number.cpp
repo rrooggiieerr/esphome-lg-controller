@@ -22,8 +22,6 @@ void LGNumber::dump_config() {
 }
 
 void LGNumber::control(float value) {
-  LGNumber::control(value);
-
   if (this->entity_id_ == LG_ENTITY_FAN_SPEED_SLOW) {
     this->parent_->set_fan_speed(0, value);
   } else if (this->entity_id_ == LG_ENTITY_FAN_SPEED_LOW) {

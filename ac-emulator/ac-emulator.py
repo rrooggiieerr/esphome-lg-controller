@@ -67,7 +67,8 @@ class ACEmulator:
         p("On/off", "on" if (ints[1] & 0x02) else "off")
 
         modes = ["cool", "dehumidify", "fan", "auto", "heat"]
-        p("Mode", modes[(ints[1] >> 2) & 0b111])
+        mode = (ints[1] >> 2) & 0b111
+        p("Mode", modes[mode] if mode < len(modes) else f"unknown ({mode})")
 
         fans = ["low", "med", "high", "auto", "slow", "low-med", "med-high", "power"]
         p("Fan", fans[ints[1] >> 5])
@@ -84,8 +85,14 @@ class ACEmulator:
             setpoint += 0.5
         p("Setpoint", str(setpoint))
 
+        thermistors = ["unit", "controller", "2th"]
         thermistor = (ints[6] >> 4) & 0b11
-        p("Thermistor", ["unit", "controller", "2th"][thermistor])
+        p(
+            "Thermistor",
+            thermistors[thermistor]
+            if thermistor < len(thermistors)
+            else f"unknown ({thermistor})",
+        )
 
     def send_timed(self):
         # Send capabilities message first.
@@ -95,7 +102,7 @@ class ACEmulator:
 
         # Else send a status message every 30 seconds.
         if self._last_status_response and time.time() - self._last_sent_time > 30:
-            status = self._last_status_response
+            status = self._last_status_response[:]
             status[0] = 0xC8
             status[7] = int((25 - 10) * 2) & 0xFF  # room temp = 25C
 
@@ -123,16 +130,24 @@ class ACEmulator:
 
         # Read our own message back. Only works if this is a single-wire connection.
         read_msg = b""
-        while len(read_msg) < 13:
+        deadline = time.time() + 1
+        while len(read_msg) < 13 and time.time() < deadline:
             read_msg += self._serial.read(1)
-        if read_msg != message:
+        if len(read_msg) < 13:
+            print("No echo received for:", message.hex())
+        elif read_msg != message:
             print("Didn't match:", read_msg, message)
 
 
-if len(sys.argv) != 2:
-    print("Usage: python3 ac-emulator.py /dev/ttyUSB0")
-    sys.exit(1)
+def main():
+    if len(sys.argv) != 2:
+        print("Usage: python3 ac-emulator.py /dev/ttyUSB0")
+        sys.exit(1)
 
-serial_port = sys.argv[1]
-emulator = ACEmulator(serial_port)
-emulator.loop()
+    serial_port = sys.argv[1]
+    emulator = ACEmulator(serial_port)
+    emulator.loop()
+
+
+if __name__ == "__main__":
+    main()

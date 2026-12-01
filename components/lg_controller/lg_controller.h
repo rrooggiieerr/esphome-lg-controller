@@ -191,12 +191,13 @@ class LGControllerComponent : public esphome::Component, public climate::Climate
   bool active_reservation_ = false;
   bool ignore_sleep_timer_callback_ = false;
 
-  uint32_t NVS_STORAGE_VERSION = 2843654U;  // Change version if the NVSStorage struct changes
+  uint32_t NVS_STORAGE_VERSION = 2843655U;  // Change version if the NVSStorage struct changes
   struct NVSStorage {
     uint8_t capabilities_message[13] = {};
-    // int8_t temperature_offset;
+    int8_t temperature_offset = 0;
   };
   NVSStorage nvs_storage_;
+  ESPPreferenceObject nvs_pref_;
 
   bool fahrenheit_ = false;
 

@@ -215,15 +215,22 @@ void LGControllerComponent::configure_capabilities() {
 
 void LGControllerComponent::setup() {
   // Load our custom NVS storage to get the capabilities message
-  ESPPreferenceObject pref =
-      global_preferences->make_preference<NVSStorage>(this->get_object_id_hash() ^ NVS_STORAGE_VERSION);
-  pref.load(&this->nvs_storage_);
+  this->nvs_pref_ = global_preferences->make_preference<NVSStorage>(this->get_object_id_hash() ^ NVS_STORAGE_VERSION);
+  this->nvs_pref_.load(&this->nvs_storage_);
+
+  // Restore the temperature offset. The unit keeps its (offset) setpoint across our reboots, so
+  // without the offset we would misread the target and room temperature until the next send.
+  int8_t stored_offset = this->nvs_storage_.temperature_offset;
+  if (stored_offset >= -15 && stored_offset <= 15) {
+    this->temperature_offset_ = stored_offset;
+    ESP_LOGD(TAG, "Restored temperature offset: %d", stored_offset);
+  } else {
+    ESP_LOGW(TAG, "Ignoring invalid stored temperature offset: %d", stored_offset);
+  }
 
   auto restore = this->restore_state_();
   if (restore.has_value()) {
     restore->apply(this);
-
-    // this->temperature_offset_ = this->nvs_storage_.temperature_offset;
   } else {
     this->mode = climate::CLIMATE_MODE_OFF;
     this->target_temperature = 20;
@@ -601,11 +608,11 @@ void LGControllerComponent::send_status_message() {
 
   if (this->temperature_offset_ != temperature_offset) {
     this->temperature_offset_ = temperature_offset;
-    // Store temperature offset to NVS storage to restore after a reboot.
-    // ESPPreferenceObject pref = global_preferences->make_preference<NVSStorage>(this->get_object_id_hash() ^
-    // NVS_STORAGE_VERSION); memcpy(this->nvs_storage_.capabilities_message, buffer, LGControllerComponent::MsgLen);
-    // this->nvs_storage_.temperature_offset = this->temperature_offset_;
-    // pref.save(&this->nvs_storage_);
+    // Store the temperature offset so it can be restored after a reboot. This only happens when
+    // the offset changes, so it doesn't wear the flash.
+    ESP_LOGD(TAG, "Storing temperature offset: %d", temperature_offset);
+    this->nvs_storage_.temperature_offset = temperature_offset;
+    this->nvs_pref_.save(&this->nvs_storage_);
   }
 
   target = target - this->temperature_offset_;
@@ -1023,15 +1030,13 @@ void LGControllerComponent::process_capabilities_message(MessageSender sender, c
       std::memcmp(this->nvs_storage_.capabilities_message, buffer, LGControllerComponent::MsgLen - 1) != 0) {
     bool needsRestart = (this->nvs_storage_.capabilities_message[0] == 0);
 
-    ESPPreferenceObject pref =
-        global_preferences->make_preference<NVSStorage>(this->get_object_id_hash() ^ NVS_STORAGE_VERSION);
     memcpy(this->nvs_storage_.capabilities_message, buffer, LGControllerComponent::MsgLen);
 
     // If no capabilities were stored in NVS before, restart to make sure we get the correct traits for climate
     // No restart just on changes (which is unlikely anyway) to make sure we don't end up in a bootloop for faulty
     // devices / communication
     if (needsRestart) {
-      pref.save(&this->nvs_storage_);
+      this->nvs_pref_.save(&this->nvs_storage_);
       global_preferences->sync();
       ESP_LOGD(TAG, "restarting to apply initial capabilities");
       App.safe_reboot();

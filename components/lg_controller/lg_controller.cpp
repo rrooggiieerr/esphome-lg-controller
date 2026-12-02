@@ -1543,12 +1543,11 @@ climate::ClimateAction LGControllerComponent::compute_action_() const {
     case climate::CLIMATE_MODE_FAN_ONLY:
       return climate::CLIMATE_ACTION_FAN;
     case climate::CLIMATE_MODE_DRY:
-      return climate::CLIMATE_ACTION_DRYING;
+      return this->outdoor_ ? climate::CLIMATE_ACTION_DRYING : climate::CLIMATE_ACTION_IDLE;
     case climate::CLIMATE_MODE_COOL:
       return this->outdoor_ ? climate::CLIMATE_ACTION_COOLING : climate::CLIMATE_ACTION_IDLE;
     case climate::CLIMATE_MODE_HEAT:
-      // During preheat the unit warms the coil before the fan starts.
-      return (this->outdoor_ || this->preheat_) ? climate::CLIMATE_ACTION_HEATING : climate::CLIMATE_ACTION_IDLE;
+      return this->outdoor_ ? climate::CLIMATE_ACTION_HEATING : climate::CLIMATE_ACTION_IDLE;
     case climate::CLIMATE_MODE_HEAT_COOL:
       if (!this->outdoor_)
         return climate::CLIMATE_ACTION_IDLE;

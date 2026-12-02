@@ -1,8 +1,9 @@
-from esphome import pins
 import esphome.codegen as cg
 from esphome.components import climate, sensor, uart
 import esphome.config_validation as cv
-from esphome.const import CONF_ID, CONF_RX_PIN
+from esphome.const import CONF_ID, CONF_RX_PIN, CONF_UART_ID
+from esphome.core import CORE
+import esphome.final_validate as fv
 
 DEPENDENCIES = ["uart"]
 CODEOWNERS = ["@JanM321", "@rrooggiieerr"]
@@ -21,7 +22,6 @@ CONFIG_SCHEMA = cv.All(
     cv.Schema(
         {
             cv.GenerateID(): cv.declare_id(LGControllerComponent),
-            cv.Required(CONF_RX_PIN): pins.gpio_input_pin_schema,
             cv.Optional(TEMPERATURE_SENSOR): cv.use_id(sensor.Sensor),
             cv.Optional(SLAVE): cv.boolean,
             cv.Optional(FAHRENHEIT): cv.boolean,
@@ -31,9 +31,39 @@ CONFIG_SCHEMA = cv.All(
     .extend(cv.COMPONENT_SCHEMA)
 )
 
+BAUD_RATE = 104
+
+
+def _uart_config(uart_id, full_config):
+    for conf in full_config.get("uart") or []:
+        if conf[CONF_ID] == uart_id:
+            return conf
+    return None
+
+
+def _validate_rx_pin(config):
+    # The component reads the uart's RX pin, so it must be declared there.
+    uart_conf = _uart_config(config[CONF_UART_ID], fv.full_config.get())
+    if uart_conf is None or CONF_RX_PIN not in uart_conf:
+        raise cv.Invalid(f"The uart '{config[CONF_UART_ID]}' needs an rx_pin")
+    return config
+
+
+# _validate_rx_pin runs first: the uart schema replaces uart_id in its output with the uart's
+# config, after which the uart can no longer be looked up by id.
+FINAL_VALIDATE_SCHEMA = cv.All(
+    _validate_rx_pin,
+    uart.final_validate_device_schema(
+        "lg_controller", baud_rate=BAUD_RATE, require_tx=True, require_rx=True
+    ),
+)
+
 
 async def to_code(config):
-    rx_pin = await cg.gpio_pin_expression(config[CONF_RX_PIN])
+    # The component reads the uart's RX pin level to check that the bus is idle before sending.
+    # Use the uart's own pin object: it only reads the level, so sharing it is safe.
+    rx_pin_conf = _uart_config(config[CONF_UART_ID], CORE.config)[CONF_RX_PIN]
+    rx_pin = await cg.get_variable(rx_pin_conf[CONF_ID])
     var = cg.new_Pvariable(config[CONF_ID], rx_pin)
 
     if TEMPERATURE_SENSOR in config:

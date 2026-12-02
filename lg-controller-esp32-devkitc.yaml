@@ -158,6 +158,11 @@ select:
     name: Overheating  # Installer setting 15.
     entity_id: overheating
     entity_category: config
+  - platform: lg_controller
+    id: lg_overcooling
+    name: Over Cooling  # Installer setting 27.
+    entity_id: overcooling
+    entity_category: config
 
 number:
   - platform: lg_controller

@@ -30,6 +30,8 @@ void LGSelect::control(const std::string &value) {
       this->parent_->set_vane_position(4, *idx);
     } else if (this->entity_id_ == LG_ENTITY_OVERHEATING) {
       this->parent_->set_overheating(*idx);
+    } else if (this->entity_id_ == LG_ENTITY_OVERCOOLING) {
+      this->parent_->set_overcooling(*idx);
     }
     return;
   }

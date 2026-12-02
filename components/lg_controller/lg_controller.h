@@ -37,6 +37,7 @@ static constexpr const char *FAN_MODE_POWER = "Power";
 #define LG_ENTITY_VANE_POSITION_3 "vane_position_3"
 #define LG_ENTITY_VANE_POSITION_4 "vane_position_4"
 #define LG_ENTITY_OVERHEATING "overheating"
+#define LG_ENTITY_OVERCOOLING "overcooling"
 #define LG_ENTITY_ERROR_CODE "error_code"
 #define LG_ENTITY_PIPE_TEMPERATURE_IN "pipe_temperature_in"
 #define LG_ENTITY_PIPE_TEMPERATURE_MID "pipe_temperature_mid"
@@ -110,6 +111,7 @@ class LGControllerComponent : public esphome::Component, public climate::Climate
   // Sets installer setting fan speed index (0-3 for slow-high) to value (0-255), with "0" being the factory default
   void set_fan_speed(int index, int value);
   void set_overheating(int value);
+  void set_overcooling(int value);
   void set_sleep_timer(int minutes);
 
   void set_purifier(bool value) { this->purifier_ = value; }
@@ -136,6 +138,7 @@ class LGControllerComponent : public esphome::Component, public climate::Climate
   select::Select *vane_select_3_{nullptr};
   select::Select *vane_select_4_{nullptr};
   select::Select *overheating_select_{nullptr};
+  select::Select *overcooling_select_{nullptr};
 
   number::Number *fan_speed_slow_{nullptr};
   number::Number *fan_speed_low_{nullptr};
@@ -198,6 +201,7 @@ class LGControllerComponent : public esphome::Component, public climate::Climate
   uint8_t vane_position_[4] = {0, 0, 0, 0};
   uint8_t fan_speed_[4] = {0, 0, 0, 0};
   uint8_t overheating_ = 0;
+  uint8_t overcooling_ = 0;
 
   optional<uint32_t> sleep_timer_target_millis_{};
   bool active_reservation_ = false;

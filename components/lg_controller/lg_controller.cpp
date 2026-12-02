@@ -224,6 +224,9 @@ void LGControllerComponent::configure_capabilities() {
     if (this->overheating_select_ != nullptr &&
         (this->slave_ || !this->parse_capability(LgCapability::OVERHEATING_SETTING)))
       this->overheating_select_->set_internal(true);
+    if (this->overcooling_select_ != nullptr &&
+        (this->slave_ || !this->parse_capability(LgCapability::OVERCOOLING_SETTING)))
+      this->overcooling_select_->set_internal(true);
 
     if (this->purifier_entity_ != nullptr && !this->parse_capability(LgCapability::PURIFIER))
       this->purifier_entity_->set_internal(true);
@@ -385,6 +388,25 @@ void LGControllerComponent::set_overheating(int value) {
   }
 }
 
+// Set over cooling installer setting 27 to 0-3.
+void LGControllerComponent::set_overcooling(int value) {
+  if (value < 0 || value > 3) {
+    ESP_LOGE(TAG, "Unexpected over cooling value: %d", value);
+    return;
+  }
+
+  if (this->overcooling_ == value) {
+    return;
+  }
+
+  ESP_LOGD(TAG, "Setting over cooling installer setting: %d", value);
+
+  this->overcooling_ = value;
+  if (!this->is_initializing_) {
+    this->pending_type_b_settings_change_ = true;
+  }
+}
+
 void LGControllerComponent::set_sleep_timer(int minutes) {
   if (this->ignore_sleep_timer_callback_) {
     return;
@@ -505,6 +527,8 @@ void LGControllerComponent::add_entity(std::string entity_id, select::Select *en
     this->vane_select_4_ = entity;
   } else if (entity_id == LG_ENTITY_OVERHEATING) {
     this->overheating_select_ = entity;
+  } else if (entity_id == LG_ENTITY_OVERCOOLING) {
+    this->overcooling_select_ = entity;
   }
 }
 
@@ -824,7 +848,9 @@ void LGControllerComponent::send_type_b_settings_message(bool timed) {
   }
 
   // Byte 2 stores installer setting 15.
+  // Byte 2 bits 6-7 store installer setting 27 (over cooling).
   this->send_buf_[2] = (this->send_buf_[2] & 0xC7) | (this->overheating_ << 3);
+  this->send_buf_[2] = (this->send_buf_[2] & 0x3F) | (this->overcooling_ << 6);
 
   this->send_buf_[12] = calc_checksum(this->send_buf_);
 
@@ -1253,6 +1279,11 @@ void LGControllerComponent::process_type_b_settings_message(MessageSender sender
   } else {
     ESP_LOGE(TAG, "Unexpected overheating value: %u", overheating);
   }
+
+  // Over cooling, installer setting 27 (byte 2, bits 6-7). All four values are valid.
+  this->overcooling_ = (buffer[2] >> 6) & 0b11;
+  if (this->overcooling_select_ != nullptr)
+    this->overcooling_select_->publish_state(*this->overcooling_select_->at(this->overcooling_));
 
   // Table mapping a byte value to degrees Celsius based on values displayed by PREMTB100.
   // INT8_MIN indicates an invalid value.

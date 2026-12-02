@@ -12,11 +12,17 @@ CODEOWNERS = ["@JanM321", "@rrooggiieerr"]
 LG_ENTITY_PREHEAT = "preheat"
 LG_ENTITY_OUTDOOR = "outdoor"
 LG_ENTITY_AUTO_DRY_ACTIVE = "auto_dry_active"
+LG_ENTITY_FILTER = "filter"
+LG_ENTITY_OIL_CHANGE = "oil_change"
+LG_ENTITY_ROBOT_CLEAN_ACTIVE = "robot_clean_active"
 
 LG_ENTITY_ICONS = {
     LG_ENTITY_PREHEAT: "mdi:heat-wave",
     LG_ENTITY_OUTDOOR: "mdi:fan",
     LG_ENTITY_AUTO_DRY_ACTIVE: "mdi:fan-clock",
+    LG_ENTITY_FILTER: "mdi:air-filter",
+    LG_ENTITY_OIL_CHANGE: "mdi:oil",
+    LG_ENTITY_ROBOT_CLEAN_ACTIVE: "mdi:broom",
 }
 
 LGBinarySensor = lg_controller_ns.class_(
@@ -33,6 +39,9 @@ CONFIG_SCHEMA = cv.All(
                 LG_ENTITY_PREHEAT,
                 LG_ENTITY_OUTDOOR,
                 LG_ENTITY_AUTO_DRY_ACTIVE,
+                LG_ENTITY_FILTER,
+                LG_ENTITY_OIL_CHANGE,
+                LG_ENTITY_ROBOT_CLEAN_ACTIVE,
             ),
         }
     )

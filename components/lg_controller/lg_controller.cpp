@@ -231,6 +231,8 @@ void LGControllerComponent::configure_capabilities() {
       this->auto_dry_entity_->set_internal(true);
     if (this->auto_dry_active_entity_ != nullptr && !this->parse_capability(LgCapability::AUTO_DRY))
       this->auto_dry_active_entity_->set_internal(true);
+    if (this->robot_clean_active_entity_ != nullptr && !this->parse_capability(LgCapability::ROBOT_CLEAN))
+      this->robot_clean_active_entity_->set_internal(true);
   }
 
   if (this->internal_thermistor_entity_ != nullptr)
@@ -465,6 +467,12 @@ void LGControllerComponent::add_entity(std::string entity_id, binary_sensor::Bin
     this->outdoor_entity_ = entity;
   } else if (entity_id == LG_ENTITY_AUTO_DRY_ACTIVE) {
     this->auto_dry_active_entity_ = entity;
+  } else if (entity_id == LG_ENTITY_FILTER) {
+    this->filter_entity_ = entity;
+  } else if (entity_id == LG_ENTITY_OIL_CHANGE) {
+    this->oil_change_entity_ = entity;
+  } else if (entity_id == LG_ENTITY_ROBOT_CLEAN_ACTIVE) {
+    this->robot_clean_active_entity_ = entity;
   }
 }
 
@@ -951,6 +959,15 @@ void LGControllerComponent::process_status_message(MessageSender sender, const u
       this->auto_dry_active_entity_->publish_state(drying);
   }
 
+  if (sender == MessageSender::Unit) {
+    // Filter sign shown on the controller (status byte 2, 0x01).
+    if (this->filter_entity_ != nullptr)
+      this->filter_entity_->publish_state(buffer[2] & 0x01);
+    // Robot clean active (status byte 10, 0x08).
+    if (this->robot_clean_active_entity_ != nullptr)
+      this->robot_clean_active_entity_->publish_state(buffer[10] & 0x08);
+  }
+
   bool read_temp = false;
   if (this->slave_) {
     // Let the slave controller report the temperature from the master.
@@ -1223,6 +1240,10 @@ void LGControllerComponent::process_type_b_settings_message(MessageSender sender
   }
 
   this->last_sent_recv_type_b_millis_ = millis();
+
+  // Oil change warning (byte 6, 0x02).
+  if (this->oil_change_entity_ != nullptr)
+    this->oil_change_entity_->publish_state(buffer[6] & 0x02);
 
   uint8_t overheating = (buffer[2] >> 3) & 0b111;
   if (overheating <= 4) {

@@ -103,6 +103,23 @@ binary_sensor:
     name: Auto Dry Active
     entity_id: auto_dry_active
     entity_category: diagnostic
+  - platform: lg_controller
+    id: lg_robot_clean_active
+    name: Robot Clean Active
+    entity_id: robot_clean_active
+    entity_category: diagnostic
+  - platform: lg_controller
+    id: lg_filter
+    name: Filter
+    entity_id: filter
+    device_class: problem
+    entity_category: diagnostic
+  - platform: lg_controller
+    id: lg_oil_change
+    name: Oil Change
+    entity_id: oil_change
+    device_class: problem
+    entity_category: diagnostic
 
 switch:
   - platform: lg_controller

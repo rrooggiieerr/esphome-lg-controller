@@ -24,6 +24,9 @@ static constexpr const char *FAN_MODE_POWER = "Power";
 #define LG_ENTITY_PREHEAT "preheat"
 #define LG_ENTITY_OUTDOOR "outdoor"
 #define LG_ENTITY_AUTO_DRY_ACTIVE "auto_dry_active"
+#define LG_ENTITY_FILTER "filter"
+#define LG_ENTITY_OIL_CHANGE "oil_change"
+#define LG_ENTITY_ROBOT_CLEAN_ACTIVE "robot_clean_active"
 #define LG_ENTITY_FAN_SPEED_SLOW "fan_speed_slow"
 #define LG_ENTITY_FAN_SPEED_LOW "fan_speed_low"
 #define LG_ENTITY_FAN_SPEED_MEDIUM "fan_speed_medium"
@@ -152,6 +155,9 @@ class LGControllerComponent : public esphome::Component, public climate::Climate
   bool outdoor_ = false;
   binary_sensor::BinarySensor *outdoor_entity_{nullptr};
   binary_sensor::BinarySensor *auto_dry_active_entity_{nullptr};
+  binary_sensor::BinarySensor *filter_entity_{nullptr};
+  binary_sensor::BinarySensor *oil_change_entity_{nullptr};
+  binary_sensor::BinarySensor *robot_clean_active_entity_{nullptr};
   uint32_t last_outdoor_change_millis_ = 0;
   // Set by the unit in heating mode (status byte 4, 0x40). Tells heating from cooling in auto mode.
   bool unit_heating_ = false;

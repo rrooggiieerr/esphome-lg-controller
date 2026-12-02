@@ -235,8 +235,6 @@ void LGControllerComponent::configure_capabilities() {
 
   if (this->internal_thermistor_entity_ != nullptr)
     this->internal_thermistor_entity_->set_internal(this->slave_);
-  if (this->sleep_timer_ != nullptr)
-    this->sleep_timer_->set_internal(this->slave_);
 
   // Hide the pipe temperature sensors the unit doesn't have, as learned from earlier CB messages.
   const uint8_t missing = this->nvs_storage_.missing_pipe_sensors;

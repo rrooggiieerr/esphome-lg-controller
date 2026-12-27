@@ -29,7 +29,8 @@ void LGSwitch::dump_config() {
 void LGSwitch::set_entity_id(std::string entity_id) {
   LGEntity::set_entity_id(entity_id);
 
-  if (entity_id == LG_ENTITY_INTERNAL_THERMISTOR) {
+  if (entity_id == LG_ENTITY_INTERNAL_THERMISTOR || entity_id == LG_ENTITY_AUTO_OFF) {
+    // Keep these settings across reboots (switches default to ALWAYS_OFF).
     this->restore_and_set_mode(switch_::SWITCH_RESTORE_DEFAULT_OFF);
   } else if (entity_id == LG_ENTITY_AUTO_DRY) {
     //		this->restore_and_set_mode(switch_::SWITCH_RESTORE_DEFAULT_OFF);

@@ -45,6 +45,8 @@ void LGSwitch::set_state(bool state) {
     this->parent_->set_internal_thermistor(state);
   } else if (this->entity_id_ == LG_ENTITY_AUTO_DRY) {
     this->parent_->set_auto_dry(state);
+  } else if (this->entity_id_ == LG_ENTITY_AUTO_OFF) {
+    this->parent_->set_auto_off(state);
   }
 }
 

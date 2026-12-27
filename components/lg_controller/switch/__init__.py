@@ -12,11 +12,13 @@ CODEOWNERS = ["@JanM321", "@rrooggiieerr"]
 LG_ENTITY_AIR_PURIFIER = "air_purifier"
 LG_ENTITY_INTERNAL_THERMISTOR = "internal_thermistor"
 LG_ENTITY_AUTO_DRY = "auto_dry"
+LG_ENTITY_AUTO_OFF = "auto_off"
 
 LG_ENTITY_ICONS = {
     LG_ENTITY_AIR_PURIFIER: "mdi:pine-tree",
     LG_ENTITY_INTERNAL_THERMISTOR: "mdi:thermometer",
     LG_ENTITY_AUTO_DRY: "mdi:fan-clock",
+    LG_ENTITY_AUTO_OFF: "mdi:thermostat-auto",
 }
 
 LGSwitch = lg_controller_ns.class_("LGSwitch", cg.Component, switch.Switch)
@@ -31,6 +33,7 @@ CONFIG_SCHEMA = cv.All(
                 LG_ENTITY_AIR_PURIFIER,
                 LG_ENTITY_INTERNAL_THERMISTOR,
                 LG_ENTITY_AUTO_DRY,
+                LG_ENTITY_AUTO_OFF,
             ),
         }
     )

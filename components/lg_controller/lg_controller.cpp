@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstdint>
 #include <cstring>
 #include <set>
@@ -240,6 +241,8 @@ void LGControllerComponent::configure_capabilities() {
 
   if (this->internal_thermistor_entity_ != nullptr)
     this->internal_thermistor_entity_->set_internal(this->slave_);
+  if (this->auto_off_entity_ != nullptr)
+    this->auto_off_entity_->set_internal(this->slave_);
 
   // Hide the pipe temperature sensors the unit doesn't have, as learned from earlier CB messages.
   const uint8_t missing = this->nvs_storage_.missing_pipe_sensors;
@@ -298,6 +301,7 @@ void LGControllerComponent::dump_config() {
   ESP_LOGCONFIG(TAG, "  Slave: %s", this->slave_ ? "True" : "False");
   ESP_LOGCONFIG(TAG, "  Fahrenheit: %s", this->fahrenheit_ ? "True" : "False");
   ESP_LOGCONFIG(TAG, "  Temperature Offset: %i", this->temperature_offset_);
+  ESP_LOGCONFIG(TAG, "  Auto Off: %s", this->auto_off_enabled_ ? "True" : "False");
 }
 
 // Process changes from HA.
@@ -324,6 +328,11 @@ void LGControllerComponent::control(const climate::ClimateCall &call) {
   }
   if (call.get_preset().has_value()) {
     this->set_preset_(*call.get_preset());
+  }
+  if (this->auto_off_active_ && !this->auto_off_mode_()) {
+    // The new mode isn't switched by auto off: send it as is.
+    this->auto_off_active_ = false;
+    this->auto_off_changed_millis_ = millis();
   }
   this->set_changed();
   this->update_action_();
@@ -560,6 +569,9 @@ void LGControllerComponent::add_entity(std::string entity_id, switch_::Switch *e
   } else if (entity_id == LG_ENTITY_AUTO_DRY) {
     this->auto_dry_entity_ = entity;
     this->auto_dry_ = this->auto_dry_entity_->state;
+  } else if (entity_id == LG_ENTITY_AUTO_OFF) {
+    this->auto_off_entity_ = entity;
+    this->auto_off_enabled_ = this->auto_off_entity_->state;
   }
 }
 
@@ -596,6 +608,10 @@ void LGControllerComponent::send_status_message() {
       ESP_LOGE(TAG, "unknown operation mode, turning off");
       b |= (2 << 2);
       break;
+  }
+  if (this->auto_off_active_ && this->mode != climate::CLIMATE_MODE_OFF) {
+    // Auto off holds the unit off: keep the selected mode, but don't set the power-on flag.
+    b &= ~0x2;
   }
 
   if (this->has_custom_fan_mode()) {
@@ -974,6 +990,18 @@ void LGControllerComponent::process_status_message(MessageSender sender, const u
 
   if (sender == MessageSender::Unit) {
     this->unit_heating_ = buffer[4] & 0x40;
+
+    // Auto off: the outdoor unit stopping while the indoor unit is on means it reached its target.
+    bool unit_on = buffer[1] & 0x2;
+    if (unit_on && !this->unit_reported_on_) {
+      this->unit_on_millis_ = millis();
+    }
+    this->unit_reported_on_ = unit_on;
+    bool was_running = this->auto_off_outdoor_running_;
+    this->auto_off_outdoor_running_ = this->outdoor_;
+    if (was_running && !this->outdoor_ && unit_on) {
+      this->start_auto_off_("compressor stopped");
+    }
   }
   // Publish the action now: the rest of this function may return early while a change is pending.
   if (this->update_action_()) {
@@ -1030,7 +1058,18 @@ void LGControllerComponent::process_status_message(MessageSender sender, const u
   }
 
   uint8_t b = buffer[1];
-  if ((b & 0x2) == 0) {
+  bool unit_on = b & 0x2;
+  // Right after auto off switched the unit off or on, the unit may still report the old state.
+  bool auto_off_recent =
+      this->auto_off_changed_millis_ != 0 && millis() - this->auto_off_changed_millis_ < AUTO_OFF_GRACE_MILLIS;
+  if (this->auto_off_active_ && unit_on && !auto_off_recent) {
+    // Switched on at the wall controller or another controller.
+    ESP_LOGI(TAG, "Unit switched on while held off by auto off, ending auto off");
+    this->auto_off_active_ = false;
+  }
+  if (!unit_on && (this->auto_off_active_ || auto_off_recent)) {
+    // Off because of auto off: keep the selected mode.
+  } else if (!unit_on) {
     this->mode = climate::CLIMATE_MODE_OFF;
   } else {
     uint8_t mode_val = (b >> 2) & 0b111;
@@ -1589,6 +1628,8 @@ void LGControllerComponent::publish_pipe_temperature_(sensor::Sensor *sensor, co
 climate::ClimateAction LGControllerComponent::compute_action_() const {
   if (this->mode == climate::CLIMATE_MODE_OFF)
     return climate::CLIMATE_ACTION_OFF;
+  if (this->auto_off_active_)
+    return climate::CLIMATE_ACTION_IDLE;
   if (this->defrost_)
     return climate::CLIMATE_ACTION_DEFROSTING;
   switch (this->mode) {
@@ -1620,6 +1661,124 @@ void LGControllerComponent::save_nvs_storage_() {
 // Whether the unit supports the energy saving function, offered as the ECO preset.
 bool LGControllerComponent::supports_eco_preset_() {
   return this->nvs_storage_.capabilities_message[0] != 0 && this->parse_capability(LgCapability::ENERGY_SAVING);
+}
+
+void LGControllerComponent::set_auto_off(bool value) {
+  this->auto_off_enabled_ = value;
+  if (!value && this->auto_off_active_) {
+    this->stop_auto_off_("auto off disabled");
+  }
+}
+
+// Auto off only switches the unit in heat and cool mode.
+bool LGControllerComponent::auto_off_mode_() const {
+  return this->mode == climate::CLIMATE_MODE_HEAT || this->mode == climate::CLIMATE_MODE_COOL;
+}
+
+// How far from the target the room must drift before auto off switches the unit back on: the
+// lower end of the unit's own on/off band from the overheating (heat) or over cooling (cool)
+// installer setting.
+float LGControllerComponent::auto_off_restart_offset_() {
+  if (this->mode == climate::CLIMATE_MODE_HEAT) {
+    switch (this->overheating_) {
+      case 1:  // +4°C / +6°C
+        return 4.0f;
+      case 2:  // +2°C / +4°C
+        return 2.0f;
+      case 4:  // -0.5°C / +0.5°C
+        return -0.5f;
+      default:  // 0 (unit default) or 3 (-1°C / +1°C)
+        return -1.0f;
+    }
+  }
+  // Cool: switch back on above the target.
+  if (this->nvs_storage_.capabilities_message[0] != 0 && this->parse_capability(LgCapability::OVERCOOLING_SETTING)) {
+    switch (this->overcooling_) {
+      case 0:  // +0.5°C / -0.5°C
+        return 0.5f;
+      case 1:  // +6°C / +4°C
+        return 6.0f;
+      case 2:  // +4°C / +2°C
+        return 4.0f;
+      default:  // 3: +1°C / -1°C
+        return 1.0f;
+    }
+  }
+  return 1.0f;
+}
+
+// Called when the outdoor unit stops while the indoor unit is on, or when the compressor hasn't run
+// for a while: if the room is at or past the target, the target was reached, so switch the unit off.
+void LGControllerComponent::start_auto_off_(const char *reason) {
+  if (!this->auto_off_enabled_ || this->slave_ || this->is_initializing_ || this->auto_off_active_ ||
+      this->pending_status_change_ || this->defrost_ || !this->auto_off_mode_() ||
+      std::isnan(this->current_temperature)) {
+    return;
+  }
+  bool reached = this->mode == climate::CLIMATE_MODE_HEAT ? this->current_temperature >= this->target_temperature
+                                                          : this->current_temperature <= this->target_temperature;
+  if (!reached) {
+    ESP_LOGD(TAG, "%s before the target was reached, not switching off", reason);
+    return;
+  }
+  ESP_LOGI(TAG, "Target reached (%s, room %.1f, target %.1f), switching the unit off", reason,
+           this->current_temperature, this->target_temperature);
+  this->auto_off_active_ = true;
+  this->auto_off_changed_millis_ = millis();
+  this->pending_status_change_ = true;
+  this->update_action_();
+  this->publish_state();
+}
+
+void LGControllerComponent::stop_auto_off_(const char *reason) {
+  ESP_LOGI(TAG, "Switching the unit back on: %s", reason);
+  this->auto_off_active_ = false;
+  this->auto_off_changed_millis_ = millis();
+  this->pending_status_change_ = true;
+  this->update_action_();
+  this->publish_state();
+}
+
+// Called from update(): switch the unit back on when the room has drifted far enough from the
+// target, or when auto off no longer applies.
+void LGControllerComponent::update_auto_off_() {
+  if (!this->auto_off_active_) {
+    // The compressor may never start, for example after a reboot or when the unit is switched on
+    // with the room already past the target. Then there's no stop to react to, so switch the unit
+    // off once it has been on without the compressor running for a while.
+    uint32_t now = millis();
+    bool idle = this->unit_reported_on_ && !this->outdoor_ &&
+                now - this->last_outdoor_change_millis_ >= AUTO_OFF_IDLE_MILLIS &&
+                now - this->unit_on_millis_ >= AUTO_OFF_IDLE_MILLIS &&
+                (this->auto_off_changed_millis_ == 0 || now - this->auto_off_changed_millis_ >= AUTO_OFF_IDLE_MILLIS);
+    if (idle && this->auto_off_enabled_ && !std::isnan(this->current_temperature) && this->auto_off_mode_()) {
+      bool reached = this->mode == climate::CLIMATE_MODE_HEAT ? this->current_temperature >= this->target_temperature
+                                                              : this->current_temperature <= this->target_temperature;
+      if (reached) {
+        this->start_auto_off_("compressor idle");
+      }
+    }
+    return;
+  }
+  if (!this->auto_off_enabled_ || !this->auto_off_mode_()) {
+    this->stop_auto_off_("auto off no longer applies");
+    return;
+  }
+  if (millis() - this->auto_off_changed_millis_ < AUTO_OFF_MIN_OFF_MILLIS) {
+    return;
+  }
+  if (std::isnan(this->current_temperature)) {
+    this->stop_auto_off_("no room temperature");
+    return;
+  }
+  float restart_at = this->target_temperature + this->auto_off_restart_offset_();
+  bool restart = this->mode == climate::CLIMATE_MODE_HEAT ? this->current_temperature <= restart_at
+                                                          : this->current_temperature >= restart_at;
+  if (restart) {
+    char reason[64];
+    snprintf(reason, sizeof(reason), "room %.1f, restart at %.1f", this->current_temperature, restart_at);
+    this->stop_auto_off_(reason);
+  }
 }
 
 // Updates the action. Returns true if it changed.
@@ -1711,6 +1870,7 @@ void LGControllerComponent::update() {
         this->sleep_timer_->publish_state(0);
       this->ignore_sleep_timer_callback_ = false;
       this->mode = climate::CLIMATE_MODE_OFF;
+      this->auto_off_active_ = false;
       this->pending_status_change_ = true;
     } else if (optional<uint32_t> minutes = this->get_sleep_timer_minutes()) {
       if (this->sleep_timer_ != nullptr && this->sleep_timer_->state != *minutes) {
@@ -1720,6 +1880,8 @@ void LGControllerComponent::update() {
       }
     }
   }
+
+  this->update_auto_off_();
 
   if (this->slave_ && this->is_initializing_) {
     ESP_LOGD(TAG, "Not sending, waiting for other controller or unit to send first");

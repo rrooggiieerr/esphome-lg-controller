@@ -137,6 +137,10 @@ switch:
     id: lg_auto_dry
     name: Auto Dry
     entity_id: auto_dry
+  - platform: lg_controller
+    id: lg_auto_off
+    name: Auto Off
+    entity_id: auto_off
 
 select:
   - platform: lg_controller

@@ -45,6 +45,7 @@ static constexpr const char *FAN_MODE_POWER = "Power";
 #define LG_ENTITY_AIR_PURIFIER "air_purifier"
 #define LG_ENTITY_INTERNAL_THERMISTOR "internal_thermistor"
 #define LG_ENTITY_AUTO_DRY "auto_dry"
+#define LG_ENTITY_AUTO_OFF "auto_off"
 
 class LGEntity;
 
@@ -117,6 +118,8 @@ class LGControllerComponent : public esphome::Component, public climate::Climate
   void set_purifier(bool value) { this->purifier_ = value; }
   void set_internal_thermistor(bool value) { this->internal_thermistor_ = value; }
   void set_auto_dry(bool value) { this->auto_dry_ = value; }
+  // Enables switching the unit off internally once it has reached its target (see start_auto_off_).
+  void set_auto_off(bool value);
 
   void add_entity(std::string entity_id, binary_sensor::BinarySensor *entity);
   void add_entity(std::string entity_id, number::Number *entity);
@@ -171,6 +174,22 @@ class LGControllerComponent : public esphome::Component, public climate::Climate
   switch_::Switch *internal_thermistor_entity_{nullptr};
   bool auto_dry_ = true;
   switch_::Switch *auto_dry_entity_{nullptr};
+
+  // Auto off: in heat and cool mode, switch the unit off when its compressor stops at the target
+  // (so its fan stops too) and back on when the room drifts away from the target. Home Assistant
+  // keeps seeing the selected mode while the unit is off.
+  static constexpr uint32_t AUTO_OFF_MIN_OFF_MILLIS = 3 * 60 * 1000;  // Matches the unit's restart delay.
+  static constexpr uint32_t AUTO_OFF_GRACE_MILLIS = 30 * 1000;        // Ignore stale power state after a change.
+  // The unit is on at the target but the compressor hasn't run for this long (e.g. after a reboot or
+  // when switched on above the target): long enough for the restart delay and preheat.
+  static constexpr uint32_t AUTO_OFF_IDLE_MILLIS = 5 * 60 * 1000;
+  switch_::Switch *auto_off_entity_{nullptr};
+  bool auto_off_enabled_ = false;
+  bool auto_off_active_ = false;          // The unit is switched off by auto off.
+  uint32_t auto_off_changed_millis_ = 0;  // When auto off last switched the unit off or on.
+  bool auto_off_outdoor_running_ = false;
+  bool unit_reported_on_ = false;  // Power state in the unit's last status message.
+  uint32_t unit_on_millis_ = 0;    // When the unit last reported being switched on.
 
   uint8_t recv_buf_[MsgLen] = {};
   uint32_t recv_buf_len_ = 0;
@@ -244,6 +263,11 @@ class LGControllerComponent : public esphome::Component, public climate::Climate
   bool check_can_send_();
   climate::ClimateAction compute_action_() const;
   bool update_action_();
+  bool auto_off_mode_() const;
+  float auto_off_restart_offset_();
+  void start_auto_off_(const char *reason);
+  void stop_auto_off_(const char *reason);
+  void update_auto_off_();
   bool supports_eco_preset_();
   void save_nvs_storage_();
   void publish_pipe_temperature_(sensor::Sensor *sensor, const char *name, uint8_t raw, int8_t value);

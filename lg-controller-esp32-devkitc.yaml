@@ -16,15 +16,11 @@ esphome:
   name_add_mac_suffix: True
 
 external_components:
-  # - source:
-  #    type: git
-  #    url: https://github.com/rrooggiieerr/esphome-lg-controller
-  #    path: components
-  #    ref: main
-  #  components: [lg_controller]
   - source:
-      type: local
+      type: git
+      url: https://github.com/rrooggiieerr/esphome-lg-controller
       path: components
+      ref: main
     components: [lg_controller]
 
 esp32:
